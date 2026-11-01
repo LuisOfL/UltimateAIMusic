@@ -1,15 +1,14 @@
-# Recursos Documentales y Diagramas (`readme_rss`)
+# Documentation Resources & Diagrams (`readme_rss`)
 
-Esta carpeta almacena los recursos visuales, diagramas de arquitectura y documentos extensos del proyecto **SealMusic**.
+This directory stores visual assets, architecture diagrams, and comprehensive documentation files for the **SealMusic** platform.
 
 ---
 
-## Archivos Incluidos
+## Included Files
 
-| Archivo | Descripción |
+| File | Description |
 |---|---|
-| `readme.pdf` | Reporte técnico completo del proyecto (arquitectura cloud en AWS, modelo OLAP, DSS y resultados). |
-| `PropuestaFinal (1).docx` | Documento editable con la propuesta integral y especificación funcional de la plataforma. |
-| `DWH.png` | Diagrama del modelo de datos analítico y flujo del Data Warehouse. |
-| `2.png` | Recurso gráfico complementario de la arquitectura del sistema. |
-
+| `readme.pdf` | Full technical report (AWS cloud architecture, OLAP model, DSS simulations, and evaluation results). |
+| `PropuestaFinal (1).docx` | Editable project proposal covering product vision, domain model, and technical specifications. |
+| `DWH.png` | Architecture diagram illustrating data flows from transactional sources to the Data Warehouse. |
+| `2.png` | Supplementary visual diagram covering system components and integrations. |

@@ -1,24 +1,23 @@
-# Vistas de Creación de Canciones con IA (`fronted/views/add/`)
+# AI Song Creation Views (`fronted/views/add/`)
 
-Módulo encargado de capturar el material de estudio del usuario y enviarlo al pipeline generativo del backend (`POST /pipeline`).
+This module captures study context and audio files from the student and submits them to the backend generative AI pipeline (`POST /pipeline`).
 
 ---
 
-## Archivos del Módulo
+## Module Files
 
-| Archivo | Ruta Flet | Descripción |
+| File | Flet Route | Description |
 | :--- | :--- | :--- |
-| `add_selection.py` | `/add_options` | Pantalla intermedia con tarjetas interactivas para elegir entre las 3 modalidades de creación de canciones educativas. |
-| `add_song.py` | `/add` | **Modalidad Clásica (PDF + MP3)**: Permite seleccionar un archivo `.pdf` con apuntes y una pista `.mp3` mediante `ft.FilePicker`, invoca el endpoint `/pipeline` y descarga la canción generada desde S3. |
-| `add_text.py` | `/add_text` | **Modalidad Texto Libre**: Permite redactar o pegar directamente un tema o resumen de estudio junto con el género musical deseado. |
-| `add_voice.py` | `/add_voice` | **Modalidad Tu Propia Voz**: Interfaz para subir o grabar muestras de voz del propio estudiante para clonar su timbre mediante **XTTS v2**. |
+| `add_selection.py` | `/add_options` | Intermediate mode selection screen presenting interactive cards for each of the 3 song creation modes. |
+| `add_song.py` | `/add` | **Classic Mode (PDF + MP3)**: Allows selecting a `.pdf` notes file and reference `.mp3` via `ft.FilePicker`, calls the `/pipeline` endpoint, and streams the output song from S3. |
+| `add_text.py` | `/add_text` | **Free Text Mode**: Allows writing or pasting summary notes directly alongside the desired musical genre. |
+| `add_voice.py` | `/add_voice` | **Your Own Voice Mode**: UI to record or upload the student's voice sample to clone their vocal timbre using **XTTS v2**. |
 
 ---
 
-## Flujo de Integración con el Backend (`add_song.py`)
+## Backend Integration Workflow (`add_song.py`)
 
-1. El usuario selecciona un documento `.pdf` y un archivo de audio `.mp3` desde su sistema local.
-2. Al presionar **"Generar Canción con IA"**, se muestra un indicador de progreso (`ft.ProgressRing`) mientras se realiza una petición `POST http://127.0.0.1:8000/pipeline` enviando ambos archivos como `multipart/form-data`.
-3. Cuando el backend finaliza el pipeline (PDF → Demucs → Whisper → Bedrock Gemma 3 → XTTS v2 → S3), devuelve el `bucket` y el `key` del archivo resultante (`outputs/cancion_final.wav`).
-4. El cliente descarga automáticamente el audio final desde Amazon S3 a una carpeta temporal local y notifica al usuario que la canción está lista para reproducirse.
-
+1. The user selects a `.pdf` document and a reference `.mp3` track from their local filesystem.
+2. Clicking **"Generate Song with AI"** displays an indeterminate loading indicator (`ft.ProgressRing`) while sending a `POST http://127.0.0.1:8000/pipeline` request with both files as `multipart/form-data`.
+3. When the backend completes the pipeline (PDF → Demucs → Whisper → Bedrock Gemma 3 → XTTS v2 → S3), it returns the S3 `bucket` and `key` for the synthesized song (`outputs/cancion_final.wav` / `.mp3`).
+4. The client automatically downloads the audio file from Amazon S3 to a local cache directory and notifies the student that their educational song is ready to play.

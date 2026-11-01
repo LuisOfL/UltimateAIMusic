@@ -1,26 +1,25 @@
-# Vistas de Autenticación (`fronted/views/login/`)
+# Authentication Views (`fronted/views/login/`)
 
-Módulo responsable del inicio de sesión y del registro de nuevos estudiantes, conectado con los endpoints de autenticación del backend (`backend/login.py`).
+This module manages user sign-in and new student registration, integrated with the backend authentication endpoints (`backend/login.py`).
 
 ---
 
-## Archivos del Módulo
+## Module Files
 
-| Archivo | Ruta Flet | Endpoint Backend | Descripción |
+| File | Flet Route | Backend Endpoint | Description |
 | :--- | :--- | :--- | :--- |
-| `login.py` | `/login` | `POST /login` | Formulario de acceso con validación de credenciales contra **Amazon Cognito**, almacenamiento de sesión en `page.client_storage` y redirección automática a `/home`. |
-| `register.py` | `/register` | `POST /registro` | Formulario de registro completo que captura credenciales, datos demográficos (edad, género, ubicación) y perfil educativo (nivel de estudios e institución) para alimentar el modelo analítico y el Data Warehouse. |
+| `login.py` | `/login` | `POST /login` | Sign-in form validating credentials against **Amazon Cognito**, storing tokens and IDs in `page.client_storage`, and redirecting to `/home`. |
+| `register.py` | `/register` | `POST /registro` | Full registration form capturing credentials, demographic information (age, gender, location), and academic profile (education level and institution) for downstream analytics in the Data Warehouse. |
 
 ---
 
-## Campos Capturados en el Registro (`register.py`)
+## Captured Registration Fields (`register.py`)
 
-Además del correo y contraseña requeridos por Amazon Cognito, el registro solicita:
-- **Nombre completo** (`name`)
-- **Fecha de nacimiento** (`birthdate`) y **Edad** (`age`)
-- **Género** (`gender`)
-- **País / Ciudad de residencia** (`location`)
-- **Nivel educativo** (`education_level`) e **Institución educativa** (`institution`)
+In addition to the email and password required by Amazon Cognito, registration captures:
+- **Full Name** (`name`)
+- **Birthdate** (`birthdate`) and **Age** (`age`)
+- **Gender** (`gender`)
+- **Country / State of Residence** (`location`)
+- **Education Level** (`education_level`) and **Institution** (`institution`)
 
-Estos atributos son almacenados en la base de datos transaccional `Users` y posteriormente normalizados por el pipeline `DWH/ETLUsuarios.py` hacia las dimensiones `dim_ubicacion` y `dim_educacion` del modelo OLAP.
-
+These attributes are persisted in the transactional `Users` database and subsequently standardized by the `DWH/ETLUsuarios.py` pipeline into the `dim_ubicacion` and `dim_educacion` dimensions of the OLAP model.

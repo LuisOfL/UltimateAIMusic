@@ -1,8 +1,7 @@
-# Salidas del Modelo Hybrid Transformer Demucs (`modelosML/separated/htdemucs/`)
+# Hybrid Transformer Demucs Model Outputs (`modelosML/separated/htdemucs/`)
 
-Almacena una subcarpeta por cada archivo de audio procesado con el comando `demucs --two-stems=vocals`.
+Stores a subdirectory for each audio track processed with the command `demucs --two-stems=vocals`.
 
-## Canciones Procesadas
+## Processed Songs
 
-- [`example2/`](./example2/README.md): Pistas separadas correspondientes al archivo de prueba `modelosML/example2.mp3`.
-
+- [`example2/`](./example2/README.md): Separated stem files corresponding to test track `modelosML/example2.mp3`.

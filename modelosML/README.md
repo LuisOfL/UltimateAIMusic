@@ -1,34 +1,33 @@
-# Laboratorio de Modelos de IA Generativa y Audio (`modelosML`)
+# Generative AI & Audio Models Laboratory (`modelosML`)
 
-Este directorio contiene los cuadernos de investigación, experimentación y validación del pipeline de **Inteligencia Artificial Generativa y Procesamiento de Señales de Audio** antes de su empaquetado productivo en `backend/`. También incluye pistas de audio de prueba y documentos PDF de referencia.
+This directory contains research, experimentation, and validation notebooks for the **Generative Artificial Intelligence and Audio Signal Processing** pipeline prior to its production packaging in `backend/`. It also includes sample test audio tracks and reference PDF study materials.
 
 ---
 
-## Estructura de Archivos
+## File Structure
 
 ```text
 modelosML/
-├── Cuadernos de Experimentación (.ipynb)
-│   ├── 01_Pipeline_Completo_S3_Bedrock_XTTS.ipynb   # Pipeline completo integrado con AWS S3, Demucs, Whisper, Bedrock y XTTS v2
-│   ├── 02_Pipeline_Sincronizacion_Whisper.ipynb     # Ajuste del alineamiento temporal (overlay en ms) entre segmentos de Whisper y XTTS
-│   └── 03_Exploracion_Componentes_IA.ipynb          # Pruebas unitarias paso a paso de pdfplumber, Demucs, Whisper y prompts de Bedrock
+├── Research & Experimentation Notebooks (.ipynb)
+│   ├── 01_Pipeline_Completo_S3_Bedrock_XTTS.ipynb   # Complete pipeline integrated with AWS S3, Demucs, Whisper, Bedrock, and XTTS v2
+│   ├── 02_Pipeline_Sincronizacion_Whisper.ipynb     # Audio alignment tuning (millisecond overlays) between Whisper and XTTS segments
+│   └── 03_Exploracion_Componentes_IA.ipynb          # Step-by-step unit tests for pdfplumber, Demucs, Whisper, and Bedrock prompts
 │
-├── Insumos y Resultados de Prueba
-│   ├── transformers_teoria.pdf                      # Documento académico de prueba ("Redes Neuronales Transformers")
-│   ├── example.mp3                                  # Pista musical de referencia #1
-│   ├── example2.mp3                                 # Pista musical de referencia #2
-│   ├── example3.mp3                                 # Pista musical de referencia #3
-│   ├── rap_final.mp3                                # Ejemplo de canción educativa generada y mezclada por el pipeline
-│   └── separated/htdemucs/example2/no_vocals.mp3    # Muestra de pista instrumental separada con el modelo Hybrid Transformer Demucs
+├── Test Inputs & Outputs
+│   ├── transformers_teoria.pdf                      # Academic sample PDF document ("Transformer Neural Networks")
+│   ├── example.mp3                                  # Reference music track #1
+│   ├── example2.mp3                                 # Reference music track #2
+│   ├── example3.mp3                                 # Reference music track #3
+│   ├── rap_final.mp3                                # Sample educational song synthesized and mixed by the pipeline
+│   └── separated/htdemucs/example2/no_vocals.mp3    # Sample instrumental stem separated with the Hybrid Transformer Demucs model
 ```
 
 ---
 
-## Tecnologías Evaluadas en este Laboratorio
+## Technologies Evaluated in this Laboratory
 
-1. **Extracción Documental (`pdfplumber`)**: Lectura limpia de documentos técnicos en PDF.
-2. **Separación de Fuentes Musicales (`Demucs - htdemucs`)**: Aislamiento en dos stems (`vocals` y `no_vocals`) y codificación a MP3 con `ffmpeg`.
-3. **Reconocimiento Automático del Habla (`OpenAI Whisper`)**: Extracción de la estructura métrica y marcas de tiempo (`start`, `end`) por verso.
-4. **Generación de Letras con LLM (`AWS Bedrock - Gemma 3 12B IT`)**: Diseño de prompts con mitigación de alucinaciones para redactar letras educativas ceñidas exclusivamente al PDF.
-5. **Clonación de Voz Zero-Shot (`Coqui TTS - XTTS v2`) y Mezcla (`pydub`)**: Síntesis vocal multilingüe con la voz de referencia y superposición sincronizada con atenuación de ganancia instrumental (`-8 dB`) y realce vocal (`+5 dB`).
-
+1. **Document Text Extraction (`pdfplumber`)**: Clean text extraction from technical PDF documents.
+2. **Music Source Separation (`Demucs - htdemucs`)**: Two-stem isolation (`vocals` and `no_vocals`) and MP3 conversion with `ffmpeg`.
+3. **Automatic Speech Recognition (`OpenAI Whisper`)**: Metric structure and per-line timestamp extraction (`start`, `end`).
+4. **LLM Lyrics Generation (`AWS Bedrock - Gemma 3 12B IT`)**: Prompt engineering with strict anti-hallucination constraints to generate lyrics strictly grounded in the source PDF.
+5. **Zero-Shot Voice Cloning (`Coqui TTS - XTTS v2`) and Mixing (`pydub`)**: Multilingual voice synthesis based on reference vocals, mixed with instrumental gain attenuation (`-8 dB`) and vocal boost (`+5 dB`).

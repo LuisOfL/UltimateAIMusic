@@ -1,12 +1,11 @@
-# Vistas de Opciones y Configuración (`fronted/views/options/`)
+# Options & Settings Views (`fronted/views/options/`)
 
-Módulo encargado de la gestión del perfil de usuario, preferencias de la aplicación y cierre seguro de sesión.
+This module manages user profile details, application settings, and secure session termination.
 
 ---
 
-## Archivos del Módulo
+## Module Files
 
-| Archivo | Ruta Flet | Descripción |
+| File | Flet Route | Description |
 | :--- | :--- | :--- |
-| `settings.py` | `/settings` | Muestra la información de la cuenta activa almacenada en `page.client_storage` (`username`, `cognito_id`), opciones de configuración de la cuenta y el botón de cierre de sesión (`Cerrar Sesión`) que limpia el almacenamiento local y redirige a `/login`. |
-
+| `settings.py` | `/settings` | Displays active account information from `page.client_storage` (`username`, `cognito_id`), configuration options, and a `Sign Out` button that clears local session storage and navigates to `/login`. |

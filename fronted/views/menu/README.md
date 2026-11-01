@@ -1,27 +1,26 @@
-# Vistas del Menú Principal y Reproductor (`fronted/views/menu/`)
+# Main Menu & Player Views (`fronted/views/menu/`)
 
-Contiene las vistas centrales de consumo de contenido musical educativo, búsqueda y captura de telemetría en tiempo real.
+This directory contains the primary views for discovering educational music, searching tracks, and tracking listening telemetry in real time.
 
 ---
 
-## Archivos del Módulo
+## Module Files
 
-| Archivo | Ruta Flet | Descripción |
+| File | Flet Route | Description |
 | :--- | :--- | :--- |
-| `home.py` | `/home` | Feed principal estilo **Pinterest** (2 columnas asimétricas) que carga el catálogo desde S3/RDS, consulta recomendaciones personalizadas para el usuario activo (`cognito_id`) y permite filtrar por categorías académicas. |
-| `song.py` | `/song/{index}` | Reproductor de audio dedicado con controles de reproducción, barra de progreso interactiva, descarga de pistas desde Amazon S3 y **hilos de telemetría** en segundo plano. |
-| `search.py` | `/search` | Buscador interactivo en tiempo real que filtra canciones por título, materia educativa, artista de referencia o género musical. |
+| `home.py` | `/home` | Main **Pinterest-style** feed (asymmetric 2-column layout) loading catalog tracks from S3/RDS, querying personalized recommendations for the active user (`cognito_id`), and filtering by subject categories. |
+| `song.py` | `/song/{index}` | Dedicated audio player with playback controls, interactive progress slider, on-demand streaming from Amazon S3, and real-time **telemetry background threads**. |
+| `search.py` | `/search` | Real-time search engine filtering songs by title, educational topic, reference artist, or musical genre. |
 
 ---
 
-## Sistema de Telemetría en Tiempo Real (`song.py`)
+## Real-Time Telemetry System (`song.py`)
 
-El reproductor implementa dos flujos de telemetría que alimentan la base de datos `Interacciones` a través del backend (`backend/telemetria.py`):
+The audio player implements two telemetry streams that feed the `Interacciones` database through the backend (`backend/telemetria.py`):
 
-1. **Telemetría de Reproducción (`POST /telemetria/reproduccion`)**:
-   - Mide los segundos reales reproducidos (`segundos_escuchados`) mediante un hilo en segundo plano mientras el audio está activo.
-   - Calcula el `porcentaje_completado` respecto a la duración total de la pista.
-   - Determina automáticamente si ocurrió un salto temprano (`fue_saltada = True` cuando el usuario abandona o cambia de canción antes de completar el umbral de escucha).
-2. **Telemetría de Reacción (`POST /telemetria/interaccion`)**:
-   - Registra eventos explícitos de `like`, `dislike` y `share` con su marca de tiempo exacta, evitando duplicados mediante restricciones `UNIQUE` en PostgreSQL.
-
+1. **Playback Telemetry (`POST /telemetria/reproduccion`)**:
+   - Tracks actual seconds listened (`segundos_escuchados`) via a background thread while playback is active.
+   - Calculates `porcentaje_completado` against total track duration.
+   - Automatically determines early skips (`fue_saltada = True` if the user leaves before passing the minimum listening threshold).
+2. **Reaction Telemetry (`POST /telemetria/interaccion`)**:
+   - Records explicit `like`, `dislike`, and `share` actions with exact timestamps, preventing duplicates via PostgreSQL `UNIQUE` constraints.

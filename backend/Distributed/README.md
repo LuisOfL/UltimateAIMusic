@@ -1,48 +1,47 @@
-# Despliegue Contenerizado y Workers TTS Distribuidos (`backend/Distributed/`)
+# Containerized Deployment & Distributed TTS Workers (`backend/Distributed/`)
 
-Este subdirectorio contiene la versión contenerizada (**Docker**) del backend y el microservicio **Worker de TTS distribuido** (`final.py`) diseñado para paralelizar la síntesis vocal con **Coqui TTS (`XTTS v2`)** a través de múltiples nodos en red local o instancias EC2.
+This directory contains the containerized (**Docker**) release of the backend as well as the **Distributed TTS Worker microservice** (`final.py`), designed to parallelize voice synthesis using **Coqui TTS (`XTTS v2`)** across multiple local network nodes or cloud EC2 instances.
 
 ---
 
-## Estructura del Directorio
+## Directory Structure
 
-| Archivo | Propósito |
+| File | Purpose |
 | :--- | :--- |
-| `Dockerfile` | Imagen basada en `python:3.11-slim` con `ffmpeg`, compiladores `gcc/g++`, caché persistente para modelos (`TORCH_HOME`, `TTS_HOME`) y servidor `uvicorn` en el puerto `8080`. |
-| `final.py` | **Microservicio Worker de TTS (`TTS Worker`)**: Carga `xtts_v2` en memoria una sola vez al iniciar y expone `POST /generar_lineas` y `GET /health` para sintetizar lotes de líneas en paralelo recibiendo y devolviendo audio en Base64. |
-| `main.py` | Servidor FastAPI orquestador para el entorno contenerizado (`/register`, `/login`, `/pipeline`, `/api/v1/telemetria`). |
-| `app.py` | Orquestador del pipeline generativo (subida a S3, extracción de PDF, Demucs, Whisper, Bedrock, subida de letra `.txt`, mezcla TTS y registro en `DataLakeCanciones/option_one.csv`). |
-| `utils.py` | Funciones auxiliares de integración con AWS S3, Bedrock (`google.gemma-3-12b-it`), Demucs, Whisper y Coqui TTS. |
-| `login.py` | Módulo de autenticación con Amazon Cognito y persistencia en Amazon RDS (`Users`). |
-| `telemetria.py` | Ingesta de eventos de telemetría hacia la base de datos `Interacciones`. |
-| `requirements.txt` | Dependencias de Python para la construcción de la imagen Docker. |
+| `Dockerfile` | Image based on `python:3.11-slim` with `ffmpeg`, `gcc/g++` build compilers, persistent model cache paths (`TORCH_HOME`, `TTS_HOME`), and a `uvicorn` entry point on port `8080`. |
+| `final.py` | **Distributed TTS Worker Microservice (`TTS Worker`)**: Loads `xtts_v2` into memory once at startup and exposes `POST /generar_lineas` and `GET /health` to synthesize batches of lyric lines in parallel using Base64-encoded audio. |
+| `main.py` | FastAPI orchestration server for containerized environments (`/register`, `/login`, `/pipeline`, `/api/v1/telemetria`). |
+| `app.py` | Pipeline orchestrator (S3 upload, PDF extraction, Demucs separation, Whisper transcription, Bedrock lyrics, S3 lyric `.txt` upload, TTS overlay, and control CSV logging in `DataLakeCanciones/option_one.csv`). |
+| `utils.py` | Auxiliary functions interfacing with AWS S3, Bedrock (`google.gemma-3-12b-it`), Demucs, Whisper, and Coqui TTS. |
+| `login.py` | Authentication service with Amazon Cognito and Amazon RDS (`Users`). |
+| `telemetria.py` | Playback and reaction telemetry ingestion service connected to the `Interacciones` database. |
+| `requirements.txt` | Python dependencies required to build and run the Docker image. |
 
 ---
 
-## Ejecución con Docker
+## Running with Docker
 
 ```bash
 cd backend/Distributed
 docker build -t sealmusic-backend .
 docker run -p 8080:8080 \
-  -e AWS_ACCESS_KEY_ID=tu_access_key \
-  -e AWS_SECRET_ACCESS_KEY=tu_secret_key \
+  -e AWS_ACCESS_KEY_ID=your_access_key \
+  -e AWS_SECRET_ACCESS_KEY=your_secret_key \
   -e AWS_DEFAULT_REGION=us-east-2 \
   sealmusic-backend
 ```
 
 ---
 
-## Ejecución del Worker Distribuido de TTS (`final.py`)
+## Running Distributed TTS Workers (`final.py`)
 
-Para acelerar la generación vocal repartiendo las líneas entre varios nodos:
+To accelerate voice generation across worker nodes in a cluster:
 
 ```bash
 pip install fastapi uvicorn TTS pydub
 uvicorn final:app --host 0.0.0.0 --port 8001
 ```
 
-Cada nodo expone:
-- `POST /generar_lineas`: Recibe un lote de líneas (`index`, `text`, `start_ms`), el idioma y el audio de referencia en `voice_b64`, y devuelve cada línea sintetizada en `audio_b64`.
-- `GET /health`: Endpoint de verificación de estado (`{"status": "ok"}`).
-
+Each worker exposes:
+- `POST /generar_lineas`: Receives a list of lines (`index`, `text`, `start_ms`), language, and reference audio in `voice_b64`, returning synthesized audio clips encoded in `audio_b64`.
+- `GET /health`: Health-check endpoint (`{"status": "ok"}`).

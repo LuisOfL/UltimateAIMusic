@@ -1,23 +1,22 @@
-# Paquete de Vistas de Interfaz (`fronted/views/`)
+# UI View Packages (`fronted/views/`)
 
-Este directorio agrupa todas las pantallas de la aplicación **SealMusic (EduSong)** divididas en cuatro submódulos según su responsabilidad dentro del flujo de usuario.
+This directory groups all screens for the **SealMusic (EduSong)** application into four submodules organized by user workflow responsibility.
 
 ---
 
-## Subcarpetas
+## Subdirectories
 
-| Carpeta | Propósito |
+| Folder | Purpose |
 | :--- | :--- |
-| [`add/`](./add/README.md) | Flujos de creación de canciones educativas con IA (PDF + MP3, texto libre y clonación de voz propia). |
-| [`login/`](./login/README.md) | Pantallas de inicio de sesión (`login.py`) y registro demográfico/académico (`register.py`). |
-| [`menu/`](./menu/README.md) | Navegación principal: Feed estilo Pinterest (`home.py`), reproductor con telemetría (`song.py`) y buscador (`search.py`). |
-| [`options/`](./options/README.md) | Ajustes de la aplicación, visualización de datos de sesión y cierre de sesión (`settings.py`). |
+| [`add/`](./add/README.md) | AI educational song creation flows (PDF + MP3, free text notes, and personal voice cloning). |
+| [`login/`](./login/README.md) | Sign-in (`login.py`) and demographic/academic registration (`register.py`) screens. |
+| [`menu/`](./menu/README.md) | Primary navigation: Pinterest-style feed (`home.py`), telemetry audio player (`song.py`), and search (`search.py`). |
+| [`options/`](./options/README.md) | Application preferences, profile display, and sign-out handling (`settings.py`). |
 
 ---
 
-## Convenciones de Diseño UI
+## UI Design Conventions
 
-- **Paleta de colores**: Tema oscuro (`#121212` / `#1E1E1E`) con acentos en púrpura (`ft.Colors.PURPLE_400`, `ft.Colors.DEEP_PURPLE_700`) y tipografía blanca de alto contraste.
-- **Componentes de retorno**: Cada vista exporta una función constructora `*_view(page: ft.Page, ...)` que devuelve una instancia de `ft.View` lista para insertarse en `page.views`.
-- **Barra de navegación inferior (`BottomAppBar`)**: Compartida entre las vistas principales (`/home`, `/search`, `/add_options`, `/settings`) para permitir transiciones rápidas sin recargar el estado global.
-
+- **Color Palette**: Dark theme (`#121212` / `#1E1E1E`) with vibrant purple accents (`ft.Colors.PURPLE_400`, `ft.Colors.DEEP_PURPLE_700`) and high-contrast typography.
+- **Return Components**: Each view exports a factory function `*_view(page: ft.Page, ...)` returning an `ft.View` instance ready to be pushed to `page.views`.
+- **Bottom Navigation Bar (`BottomAppBar`)**: Shared across primary views (`/home`, `/search`, `/add_options`, `/settings`) for responsive navigation without resetting the application state.

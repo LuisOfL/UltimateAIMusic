@@ -1,24 +1,23 @@
-# Modelos NLP Locales del Data Warehouse (`DWH/models`)
+# Local NLP Models for Data Warehouse (`DWH/models`)
 
-Esta carpeta almacena los artefactos serializados con `joblib` (scikit-learn) que utiliza [`ETLCancion.py`](file:///c:/Users/luigu/OneDrive/Escritorio/UltimateAIMusic/DWH/ETLCancion.py) durante la fase de transformación para etiquetar automáticamente las canciones del Data Lake antes de insertarlas en `CancionETL`.
+This directory contains serialized `joblib` artifacts (scikit-learn) used by [`ETLCancion.py`](file:///c:/Users/luigu/OneDrive/Escritorio/UltimateAIMusic/DWH/ETLCancion.py) during the transformation phase to automatically label and classify songs extracted from the Data Lake before inserting them into `CancionETL`.
 
 ---
 
-## Artefactos Incluidos
+## Included Artifacts
 
-| Archivo | Algoritmo | Propósito |
+| File | Algorithm | Purpose |
 |---|---|---|
-| `tfidf_vectorizer.joblib` | `TfidfVectorizer` | Transforma el texto plano de las letras generadas en vectores numéricos TF-IDF. |
-| `logistic_regression_genre.joblib` | `LogisticRegression` | Clasificador supervisado de género musical a partir de la matriz TF-IDF. |
-| `svm_topic_classifier.joblib` | `LinearSVC` | Clasificador de máquinas de soporte vectorial (SVM lineal) para predecir el tema predominante de la letra. |
+| `tfidf_vectorizer.joblib` | `TfidfVectorizer` | Transforms raw text from generated lyrics into numerical TF-IDF feature vectors. |
+| `logistic_regression_genre.joblib` | `LogisticRegression` | Supervised music genre classifier trained on TF-IDF features. |
+| `svm_topic_classifier.joblib` | `LinearSVC` | Linear Support Vector Machine classifier predicting the predominant academic subject/topic of the lyrics. |
 
 ---
 
-## Regeneración de los Modelos
+## Retraining the Models
 
-Para reentrenar o regenerar estos archivos localmente con la versión activa de `scikit-learn` en tu entorno, ejecuta desde la carpeta `DWH/`:
+To retrain or regenerate these artifacts locally with your active Python/scikit-learn environment, run from the `DWH/` directory:
 
 ```bash
 python entrenar_modelo.py
 ```
-
