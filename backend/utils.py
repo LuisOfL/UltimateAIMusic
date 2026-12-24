@@ -23,10 +23,13 @@ import time
 import boto3
 from botocore.client import Config
 from botocore.exceptions import ClientError
+import numpy as np
 import pdfplumber
 from pydub import AudioSegment, effects
 import requests
+import soundfile as sf
 import torch
+import torchaudio
 import whisper
 
 from config import require_env
@@ -313,7 +316,7 @@ def _limpiar_lineas_letra(resultado: str) -> list[str]:
     return lineas
 
 
-def _formatear_letra_acestep(resultado: str) -> str:
+def _formatear_letra_acestep(resultado: str, perfil_vocal: str = "male") -> str:
     """Limpia la letra y la estructura en bloques [Verse]/[Chorus] para ACE-Step 1.5."""
     lineas = _limpiar_lineas_letra(resultado)
     if not lineas:
@@ -322,9 +325,107 @@ def _formatear_letra_acestep(resultado: str) -> str:
     bloques = []
     tam_bloque = 4
     for idx in range(0, len(lineas), tam_bloque):
-        etiqueta = "[Chorus]" if (idx // tam_bloque) % 3 == 1 else "[Verse]"
-        bloques.append(etiqueta + "\n" + "\n".join(lineas[idx : idx + tam_bloque]))
+        bloque_idx = idx // tam_bloque
+        etiqueta = "[Chorus]" if bloque_idx % 3 == 1 else "[Verse]"
+        if perfil_vocal == "duet":
+            voz_tag = "(Male Vocal)" if bloque_idx % 2 == 0 else "(Female Vocal)"
+        elif perfil_vocal == "female":
+            voz_tag = "(Female Vocal)"
+        else:
+            voz_tag = "(Male Vocal)"
+        bloques.append(f"{etiqueta}\n{voz_tag}\n" + "\n".join(lineas[idx : idx + tam_bloque]))
     return "\n\n".join(bloques)
+
+
+def _detectar_perfil_vocal(voice_path: str, tmpdir: str) -> tuple[str, str]:
+    """
+    Analiza el pitch (F0) con corrección de octava de la pista vocal original (`vocals.mp3`)
+    para determinar si canta un hombre, una mujer o ambos (dúo intercalado).
+
+    Returns:
+        Tupla (perfil, descripcion_caption) donde perfil es 'male', 'female' o 'duet'.
+    """
+    male_desc = "male lead vocals, male singer, masculine voice, no female vocals"
+    female_desc = "female lead vocals, female singer, feminine voice, no male vocals"
+    duet_desc = "male and female duet, alternating male and female lead vocals"
+
+    try:
+        wav_16k = os.path.join(tmpdir, "vocals_pitch_16k.wav")
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", voice_path, "-ar", "16000", "-ac", "1", wav_16k],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        audio_np, sr = sf.read(wav_16k, dtype="float32")
+        if audio_np.ndim > 1:
+            audio_np = audio_np.mean(axis=1)
+
+        hop = int(sr * 0.01)
+        win = int(sr * 0.04)
+        wav_t = torch.from_numpy(audio_np).unsqueeze(0)
+        pitch = torchaudio.functional.detect_pitch_frequency(
+            wav_t,
+            sample_rate=sr,
+            frame_time=0.01,
+            freq_low=65,
+            freq_high=360,
+        ).squeeze(0)
+
+        rms_frames = [
+            float((audio_np[i * hop : (i + 1) * hop] ** 2).mean() ** 0.5)
+            if len(audio_np[i * hop : (i + 1) * hop])
+            else 0.0
+            for i in range(pitch.shape[0])
+        ]
+        rms_t = torch.tensor(rms_frames)
+        thr = max(0.015, float(rms_t.quantile(0.60)) * 0.35)
+
+        valid_idx = ((rms_t >= thr) & (pitch >= 65.0) & (pitch <= 360.0)).nonzero(as_tuple=True)[0]
+        if len(valid_idx) < 20:
+            return "male", male_desc
+
+        # Corrección de octava para evitar que un tenor masculino se detecte al doble (ej. 200Hz en vez de 100Hz)
+        step = max(1, len(valid_idx) // 1500)
+        hann = np.hanning(win)
+        f0_corr = []
+        for idx in valid_idx[::step]:
+            s = int(idx) * hop
+            seg = audio_np[s : s + win]
+            if len(seg) < win:
+                continue
+            f = float(pitch[idx])
+            if f > 170.0:
+                spec = np.abs(np.fft.rfft(seg * hann))
+                half_bin = int(round((f / 2.0) * win / sr))
+                full_bin = int(round(f * win / sr))
+                if 0 < half_bin < len(spec) and full_bin < len(spec):
+                    if spec[half_bin] > 0.30 * spec[full_bin]:
+                        f = f / 2.0
+            f0_corr.append(f)
+
+        if len(f0_corr) < 20:
+            return "male", male_desc
+
+        arr = np.asarray(f0_corr, dtype=np.float32)
+        p25, median_f0, p75 = np.percentile(arr, [25, 50, 75])
+        male_share = float((arr <= 165.0).mean())
+        female_share = float((arr >= 210.0).mean())
+
+        print(
+            f"[Voz] F0 p25={p25:.1f} med={median_f0:.1f} p75={p75:.1f} Hz | "
+            f"male={male_share:.2f} female={female_share:.2f}",
+            flush=True,
+        )
+
+        if male_share >= 0.30 and female_share >= 0.42 and p25 <= 150.0 and (p75 - p25) >= 75.0:
+            return "duet", duet_desc
+        if median_f0 >= 205.0 and male_share < 0.18 and p25 >= 175.0:
+            return "female", female_desc
+        return "male", male_desc
+    except Exception as exc:
+        print(f"[Voz] Advertencia detectando perfil vocal ({exc}), usando perfil por defecto.", flush=True)
+        return "male", male_desc
 
 
 def _normalizar_idioma_acestep(language: str) -> str:
@@ -370,6 +471,7 @@ def _generar_canto_acestep_api(
     duration_s: float,
     caption: str,
     output_path: str,
+    ref_audio_path: str | None = None,
     timeout_s: int = 1200,
 ) -> str:
     """Envía un trabajo 'cover' al servidor REST de ACE-Step 1.5 y descarga el MP3 cantado."""
@@ -385,13 +487,19 @@ def _generar_canto_acestep_api(
         "audio_format": "mp3",
     }
 
-    with open(src_audio_path, "rb") as audio_file:
+    files = {"src_audio": (os.path.basename(src_audio_path), open(src_audio_path, "rb"), "audio/mpeg")}
+    if ref_audio_path and os.path.exists(ref_audio_path):
+        files["ref_audio"] = (os.path.basename(ref_audio_path), open(ref_audio_path, "rb"), "audio/mpeg")
+    try:
         resp = requests.post(
             release_url,
             data=data,
-            files={"src_audio": (os.path.basename(src_audio_path), audio_file, "audio/mpeg")},
+            files=files,
             timeout=60,
         )
+    finally:
+        for _, fobj, _ in files.values():
+            fobj.close()
     resp.raise_for_status()
     payload = resp.json()
     if payload.get("code") not in (None, 200):
@@ -512,6 +620,7 @@ def _generar_canto_acestep_local(
     duration_s: float,
     caption: str,
     tmpdir: str,
+    ref_audio_path: str | None = None,
 ) -> str:
     """Ejecuta ACE-Step 1.5 in-process si `acestep` está instalado en el mismo entorno Python."""
     from acestep.inference import GenerationConfig, GenerationParams, generate_music
@@ -520,6 +629,7 @@ def _generar_canto_acestep_local(
     params = GenerationParams(
         task_type="cover",
         src_audio=src_audio_path,
+        reference_audio=ref_audio_path,
         caption=caption,
         lyrics=lyrics,
         vocal_language=language,
@@ -534,6 +644,24 @@ def _generar_canto_acestep_local(
     return result.audios[0]["path"]
 
 
+def _extraer_solo_voz_acestep(sung_path: str, tmpdir: str) -> str | None:
+    """Usa Demucs para aislar únicamente la voz cantada generada por ACE-Step 1.5."""
+    demucs_out = os.path.join(tmpdir, "demucs_sung")
+    jobs = str(min(4, os.cpu_count() or 2))
+    try:
+        subprocess.run(
+            ["demucs", "--two-stems=vocals", "-j", jobs, "-o", demucs_out, sung_path],
+            check=True,
+        )
+        base_name = os.path.splitext(os.path.basename(sung_path))[0]
+        vocals_wav = os.path.join(demucs_out, "htdemucs", base_name, "vocals.wav")
+        if os.path.exists(vocals_wav):
+            return vocals_wav
+    except Exception as exc:
+        print(f"[ACE-Step 1.5] Advertencia: no se pudo aislar voz con Demucs ({exc}), usando mezcla completa.", flush=True)
+    return None
+
+
 def generar_y_mezclar_tts_s3(
     resultado: str,
     bucket: str,
@@ -542,32 +670,46 @@ def generar_y_mezclar_tts_s3(
     output_key: str,
     segmentos_whisper: list,
     language: str = "es",
-    instrumental_gain: int = -4,
-    voice_gain: int = 1,
+    instrumental_gain: int = -3,
+    voice_gain: int = 2,
     src_audio_key: str | None = None,
 ) -> str:
     """
-    Genera una canción cantada con ACE-Step 1.5 en modo 'cover' usando la pista base
-    como guía rítmica/melódica y la letra educativa generada, luego sube el MP3 final a S3.
-
-    Usa primero el servidor local de ACE-Step 1.5 (`ACESTEP_API_URL`, por defecto
-    http://127.0.0.1:8001) y, si no está disponible, intenta la ejecución in-process.
+    Genera la voz cantada con ACE-Step 1.5 en modo 'cover' siguiendo la canción base,
+    extrae únicamente esa voz cantada con Demucs y la mezcla sobre la pista
+    instrumental original (`no_vocals.mp3`) para conservar el fondo exacto.
     """
-    del voice_key, instrumental_gain, voice_gain  # No usados: ACE-Step 1.5 canta la mezcla completa
     s3 = boto3.client("s3")
-
-    lyrics = _formatear_letra_acestep(resultado)
     vocal_lang = _normalizar_idioma_acestep(language)
-    caption = (
-        f"{ACESTEP_DEFAULT_CAPTION}, singing in {vocal_lang}"
-        if vocal_lang
-        else ACESTEP_DEFAULT_CAPTION
-    )
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
-        local_src = os.path.join(tmpdir, "src_audio.mp3")
-        guia_key = src_audio_key or instrumental_key
-        s3.download_file(bucket, guia_key, local_src)
+        local_voice = os.path.join(tmpdir, "orig_vocals.mp3")
+        ref_voice_arg: str | None = None
+        perfil_vocal = "male"
+        desc_vocal = "male lead vocals, male singer, masculine voice, no female vocals"
+        try:
+            s3.download_file(bucket, voice_key, local_voice)
+            ref_voice_arg = local_voice
+            perfil_vocal, desc_vocal = _detectar_perfil_vocal(local_voice, tmpdir)
+        except Exception as exc:
+            print(f"[Voz] No se pudo descargar {voice_key} para análisis ({exc}).", flush=True)
+
+        lyrics = _formatear_letra_acestep(resultado, perfil_vocal=perfil_vocal)
+        caption = (
+            f"catchy melodic pop song, {desc_vocal}, studio production, singing in {vocal_lang}"
+            if vocal_lang
+            else f"catchy melodic pop song, {desc_vocal}, studio production"
+        )
+        print(f"[ACE-Step 1.5] Perfil vocal detectado: {perfil_vocal}", flush=True)
+
+        local_instrumental = os.path.join(tmpdir, "instrumental.mp3")
+        s3.download_file(bucket, instrumental_key, local_instrumental)
+
+        if src_audio_key and src_audio_key != instrumental_key:
+            local_src = os.path.join(tmpdir, "src_audio.mp3")
+            s3.download_file(bucket, src_audio_key, local_src)
+        else:
+            local_src = local_instrumental
 
         audio_ref = _cargar_audio(local_src, tmpdir, "src_ref")
         dur_audio_s = len(audio_ref) / 1000.0
@@ -589,6 +731,7 @@ def generar_y_mezclar_tts_s3(
                 duration_s=duration_s,
                 caption=caption,
                 output_path=raw_sung_path,
+                ref_audio_path=ref_voice_arg,
             )
         except requests.exceptions.ConnectionError as api_err:
             print(
@@ -604,6 +747,7 @@ def generar_y_mezclar_tts_s3(
                     duration_s=duration_s,
                     caption=caption,
                     tmpdir=tmpdir,
+                    ref_audio_path=ref_voice_arg,
                 )
             except ImportError as imp_err:
                 raise RuntimeError(
@@ -612,7 +756,19 @@ def generar_y_mezclar_tts_s3(
                     f"o configura ACESTEP_API_URL (actual: {ACESTEP_API_URL})."
                 ) from imp_err
 
-        final_audio = _cargar_audio(sung_path, tmpdir, "sung_final").set_frame_rate(44100).set_channels(2)
+        sung_vocals_path = _extraer_solo_voz_acestep(sung_path, tmpdir)
+        if sung_vocals_path:
+            print("[Mezcla] Combinando voz cantada de ACE-Step 1.5 con pista instrumental original...", flush=True)
+            orig_inst = _cargar_audio(local_instrumental, tmpdir, "orig_inst").set_frame_rate(44100).set_channels(2)
+            orig_inst = effects.normalize(orig_inst, headroom=2.0) + instrumental_gain
+
+            sung_vocals = _cargar_audio(sung_vocals_path, tmpdir, "sung_vocals").set_frame_rate(44100).set_channels(2)
+            sung_vocals = effects.normalize(sung_vocals, headroom=2.0) + voice_gain
+
+            final_audio = orig_inst.overlay(sung_vocals, position=0, gain_during_overlay=-3)
+        else:
+            final_audio = _cargar_audio(sung_path, tmpdir, "sung_final").set_frame_rate(44100).set_channels(2)
+
         final_audio = effects.normalize(final_audio, headroom=1.0)
         final_local = os.path.join(tmpdir, "final.mp3")
         final_audio.export(final_local, format="mp3", bitrate="192k")
