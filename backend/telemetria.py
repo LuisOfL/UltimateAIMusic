@@ -9,12 +9,14 @@ from fastapi import HTTPException
 import psycopg2
 from pydantic import BaseModel
 
+from config import require_env
+
 # ── Parámetros de conexión a la base de datos de Interacciones (AWS RDS) ─────
 DB_PARAMS = {
-    "host": os.environ.get("DB_HOST", "seal-users.c180so2u4aci.us-east-2.rds.amazonaws.com"),
-    "database": os.environ.get("DB_INTERACCIONES_NAME", "Interacciones"),
-    "user": os.environ.get("DB_USER", "postgres"),
-    "password": os.environ.get("DB_PASSWORD", "Nomelase123+"),
+    "host": require_env("DB_HOST"),
+    "database": require_env("DB_INTERACCIONES_NAME"),
+    "user": require_env("DB_USER"),
+    "password": require_env("DB_PASSWORD"),
     "port": os.environ.get("DB_PORT", "5432"),
 }
 

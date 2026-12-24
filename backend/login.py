@@ -6,33 +6,25 @@ import base64
 import hashlib
 import hmac
 import os
-from pathlib import Path
 
 import boto3
 from fastapi import HTTPException
 import psycopg2
 
-# Carga variables locales desde backend/.env si existe (sin exponer secretos en git)
-_env_path = Path(__file__).resolve().parent / ".env"
-if _env_path.exists():
-    for _line in _env_path.read_text(encoding="utf-8").splitlines():
-        _line = _line.strip()
-        if _line and not _line.startswith("#") and "=" in _line:
-            _k, _v = _line.split("=", 1)
-            os.environ.setdefault(_k.strip(), _v.strip())
+from config import require_env
 
 # ── Configuración de Amazon Cognito ──────────────────────────────────────────
-AWS_REGION = os.environ.get("AWS_REGION", "us-east-2")
+AWS_REGION = require_env("AWS_REGION")
 COGNITO_CLIENT = boto3.client("cognito-idp", region_name=AWS_REGION)
-CLIENT_ID = os.environ.get("COGNITO_CLIENT_ID", "37nfva0lkh948j7d25mqvkostf")
+CLIENT_ID = require_env("COGNITO_CLIENT_ID")
 CLIENT_SECRET = os.environ.get("COGNITO_CLIENT_SECRET", "")
-USER_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "us-east-2_8tVop4j3e")
+USER_POOL_ID = require_env("COGNITO_USER_POOL_ID")
 
 # ── Configuración de Amazon RDS (PostgreSQL - OLTP Users) ────────────────────
-DB_HOST = os.environ.get("DB_HOST", "seal-users.c180so2u4aci.us-east-2.rds.amazonaws.com")
-DB_NAME = os.environ.get("DB_USERS_NAME", "Users")
-DB_USER = os.environ.get("DB_USER", "postgres")
-DB_PASS = os.environ.get("DB_PASSWORD", "Nomelase123+")
+DB_HOST = require_env("DB_HOST")
+DB_NAME = require_env("DB_USERS_NAME")
+DB_USER = require_env("DB_USER")
+DB_PASS = require_env("DB_PASSWORD")
 
 
 def get_secret_hash(username: str) -> str | None:

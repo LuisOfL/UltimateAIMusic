@@ -15,16 +15,23 @@ import uuid
 from fastapi import FastAPI, File, Form, UploadFile
 
 from app import pipeline
+from config import require_env
 from login import iniciar_sesion, registrar_usuario
 from telemetria import PayloadTelemetria, procesar_e_insertar_metrica
 
-DEFAULT_S3_BUCKET = os.environ.get("S3_BUCKET_NAME", "music-project-ia")
+DEFAULT_S3_BUCKET = require_env("S3_BUCKET_NAME")
 
 app = FastAPI(
     title="SealMusic AI Backend",
     description="API para autenticación, generación musical con IA y telemetría analítica.",
     version="1.0.0",
 )
+
+
+@app.get("/health")
+async def health():
+    """Estado del servidor backend."""
+    return {"status": "ok"}
 
 
 @app.post("/register")

@@ -11,7 +11,7 @@ from views.menu.topbar import top_bar
 BUCKET_NAME = "music-project-ia"
 PREFIX = "outputs/"
 S3_BASE_URL = f"https://{BUCKET_NAME}.s3.amazonaws.com/"
-FASTAPI_TELEMETRIA_URL = "http://127.0.0.1:8000/api/v1/telemetria"
+FASTAPI_TELEMETRIA_URL = "http://127.0.0.1:8080/api/v1/telemetria"
 
 # Paletas de colores sobrias para las carátulas (estilo vinilo / editorial)
 CARD_PALETTES = [

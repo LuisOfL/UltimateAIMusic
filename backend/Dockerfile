@@ -6,7 +6,7 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     TORCH_HOME=/app/.cache/torch \
     XDG_CACHE_HOME=/app/.cache \
-    TTS_HOME=/app/.cache/tts
+    ACESTEP_API_URL=http://host.docker.internal:8001
 
 # 3. Instalar dependencias del sistema operativo
 RUN apt-get update && apt-get install -y --no-install-recommends \

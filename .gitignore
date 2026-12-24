@@ -1,6 +1,9 @@
 # Entorno y secretos
 .env
 *.env
+.venv/
+backend/.venv/
+backend/acestep_server/
 
 # Python
 __pycache__/

@@ -14,7 +14,7 @@ from theme import (
     BORDER_SUBTLE,
 )
 
-BACKEND_URL = "http://127.0.0.1:8000/pipeline"
+BACKEND_URL = "http://127.0.0.1:8080/pipeline"
 
 
 def option_one_view(page: ft.Page):

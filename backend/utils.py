@@ -7,36 +7,51 @@ Contiene funciones auxiliares para:
 - Transcripción de audio con marcas de tiempo mediante OpenAI Whisper.
 - Generación de letras educativas con AWS Bedrock (Converse API - Gemma 3).
 - Clonación de voz multilingüe (Coqui TTS XTTS v2) y mezcla de audio (pydub).
++ Síntesis de canto musical con IA (ACE-Step 1.5) en modo cover/remix (API local o in-process).
 - Gestión de archivos, URLs prefirmadas y registros en el Data Lake (Amazon S3).
 """
 
 import csv
 import io
+import json
 import os
 import re
 import subprocess
 import tempfile
+import time
 
 import boto3
 from botocore.client import Config
 from botocore.exceptions import ClientError
-import numpy as np
 import pdfplumber
 from pydub import AudioSegment, effects
+import requests
 import torch
-from TTS.api import TTS
 import whisper
 
-# ── Configuración por defecto de AWS y Modelos ───────────────────────────────
-DEFAULT_S3_BUCKET = os.environ.get("S3_BUCKET_NAME", "music-project-ia")
-DEFAULT_S3_REGION = os.environ.get("AWS_REGION", "us-east-2")
-BEDROCK_REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
-BEDROCK_MODEL_ID = os.environ.get("BEDROCK_MODEL_ID", "google.gemma-3-12b-it")
-XTTS_MODEL_NAME = "tts_models/multilingual/multi-dataset/xtts_v2"
+from config import require_env
+
+# ── Configuración de AWS y Modelos (desde .env / AWS Secrets Manager) ────────
+DEFAULT_S3_BUCKET = require_env("S3_BUCKET_NAME")
+DEFAULT_S3_REGION = require_env("AWS_REGION")
+BEDROCK_REGION = require_env("BEDROCK_REGION")
+BEDROCK_MODEL_ID = require_env("BEDROCK_MODEL_ID")
+
+# Configuración de ACE-Step 1.5 (optimizado para RTX 4050 6 GB VRAM)
+ACESTEP_API_URL = os.environ.get("ACESTEP_API_URL", "http://127.0.0.1:8001").rstrip("/")
+ACESTEP_PROJECT_ROOT = os.environ.get("ACESTEP_PROJECT_ROOT", "")
+ACESTEP_MODEL_CONFIG = os.environ.get("ACESTEP_MODEL_CONFIG", "acestep-v15-turbo")
+ACESTEP_COVER_STRENGTH = float(os.environ.get("ACESTEP_COVER_STRENGTH", "0.75"))
+ACESTEP_INFER_STEPS = int(os.environ.get("ACESTEP_INFER_STEPS", "8"))
+ACESTEP_DEFAULT_CAPTION = os.environ.get(
+    "ACESTEP_DEFAULT_CAPTION",
+    "catchy melodic pop song, clear expressive singing vocals, studio production",
+)
 
 # Caché en memoria de modelos para no recargarlos en cada petición
 _WHISPER_MODELS: dict[str, object] = {}
-_TTS_MODEL: TTS | None = None
+_ACESTEP_HANDLER = None
+_ACESTEP_PROCESS: subprocess.Popen | None = None
 _THREADS_CONFIGURED = False
 
 
@@ -56,13 +71,23 @@ def _get_whisper_model(model_name: str):
     return _WHISPER_MODELS[model_name]
 
 
-def _get_tts_model() -> TTS:
-    """Retorna el modelo XTTS v2 cacheado en memoria."""
-    global _TTS_MODEL
-    _configure_cpu_threads()
-    if _TTS_MODEL is None:
-        _TTS_MODEL = TTS(XTTS_MODEL_NAME)
-    return _TTS_MODEL
+def _get_acestep_handler():
+    """Inicializa y cachea AceStepHandler in-process si el paquete `acestep` está instalado."""
+    global _ACESTEP_HANDLER
+    if _ACESTEP_HANDLER is None:
+        from acestep.handler import AceStepHandler
+
+        handler = AceStepHandler()
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        project_root = ACESTEP_PROJECT_ROOT or os.getcwd()
+        handler.initialize_service(
+            project_root=project_root,
+            config_path=ACESTEP_MODEL_CONFIG,
+            device=device,
+            offload_to_cpu=True,
+        )
+        _ACESTEP_HANDLER = handler
+    return _ACESTEP_HANDLER
 
 
 def extraer_nombre(path: str) -> str:
@@ -288,66 +313,225 @@ def _limpiar_lineas_letra(resultado: str) -> list[str]:
     return lineas
 
 
-def _preparar_referencia_vocal(
-    local_voice: str,
-    segmentos_whisper: list,
+def _formatear_letra_acestep(resultado: str) -> str:
+    """Limpia la letra y la estructura en bloques [Verse]/[Chorus] para ACE-Step 1.5."""
+    lineas = _limpiar_lineas_letra(resultado)
+    if not lineas:
+        return resultado.strip()
+
+    bloques = []
+    tam_bloque = 4
+    for idx in range(0, len(lineas), tam_bloque):
+        etiqueta = "[Chorus]" if (idx // tam_bloque) % 3 == 1 else "[Verse]"
+        bloques.append(etiqueta + "\n" + "\n".join(lineas[idx : idx + tam_bloque]))
+    return "\n\n".join(bloques)
+
+
+def _normalizar_idioma_acestep(language: str) -> str:
+    """Normaliza códigos de idioma (ej. 'es-MX' -> 'es') para ACE-Step 1.5."""
+    if not language:
+        return "es"
+    code = language.strip().lower().split("-")[0].split("_")[0]
+    mapa = {"spanish": "es", "español": "es", "english": "en", "inglés": "en"}
+    return mapa.get(code, code[:2] if len(code) >= 2 else "es")
+
+
+def _extraer_ruta_o_url_audio(task_info: dict) -> str | None:
+    """Extrae la ruta/URL del primer audio generado en /query_result de ACE-Step 1.5."""
+    result = task_info.get("result")
+    if isinstance(result, str):
+        try:
+            result = json.loads(result)
+        except Exception:
+            return result if result else None
+
+    if isinstance(result, list) and result:
+        first = result[0]
+        if isinstance(first, dict):
+            return first.get("file") or first.get("url") or first.get("path")
+        if isinstance(first, str):
+            return first
+    elif isinstance(result, dict):
+        audios = result.get("audios") or result.get("files") or []
+        if audios and isinstance(audios, list):
+            first = audios[0]
+            if isinstance(first, dict):
+                return first.get("file") or first.get("url") or first.get("path")
+            if isinstance(first, str):
+                return first
+        return result.get("file") or result.get("url") or result.get("path")
+    return None
+
+
+def _generar_canto_acestep_api(
+    src_audio_path: str,
+    lyrics: str,
+    language: str,
+    duration_s: float,
+    caption: str,
+    output_path: str,
+    timeout_s: int = 1200,
+) -> str:
+    """Envía un trabajo 'cover' al servidor REST de ACE-Step 1.5 y descarga el MP3 cantado."""
+    release_url = f"{ACESTEP_API_URL}/release_task"
+    data = {
+        "task_type": "cover",
+        "caption": caption,
+        "lyrics": lyrics,
+        "vocal_language": language,
+        "audio_cover_strength": str(ACESTEP_COVER_STRENGTH),
+        "audio_duration": str(round(max(15.0, min(duration_s, 300.0)), 2)),
+        "inference_steps": str(ACESTEP_INFER_STEPS),
+        "audio_format": "mp3",
+    }
+
+    with open(src_audio_path, "rb") as audio_file:
+        resp = requests.post(
+            release_url,
+            data=data,
+            files={"src_audio": (os.path.basename(src_audio_path), audio_file, "audio/mpeg")},
+            timeout=60,
+        )
+    resp.raise_for_status()
+    payload = resp.json()
+    if payload.get("code") not in (None, 200):
+        raise RuntimeError(f"ACE-Step API error al enviar tarea: {payload}")
+
+    task_id = (payload.get("data") or {}).get("task_id") or payload.get("task_id")
+    if not task_id:
+        raise RuntimeError(f"ACE-Step API no devolvió task_id: {payload}")
+
+    query_url = f"{ACESTEP_API_URL}/query_result"
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        q_resp = requests.post(query_url, json={"task_id_list": [task_id]}, timeout=30)
+        q_resp.raise_for_status()
+        q_json = q_resp.json()
+
+        raw_data = q_json.get("data")
+        if isinstance(raw_data, list):
+            tasks = raw_data
+        elif isinstance(raw_data, dict):
+            tasks = raw_data.get("tasks") or [raw_data]
+        else:
+            tasks = []
+
+        task_info = next((t for t in tasks if isinstance(t, dict) and t.get("task_id") == task_id), None)
+        if task_info is None and tasks:
+            task_info = tasks[0]
+
+        if task_info:
+            status = task_info.get("status")
+            if status == 1:
+                audio_ref = _extraer_ruta_o_url_audio(task_info)
+                if not audio_ref:
+                    raise RuntimeError(f"ACE-Step completó la tarea sin ruta de audio: {task_info}")
+
+                if audio_ref.startswith("http://") or audio_ref.startswith("https://"):
+                    dl = requests.get(audio_ref, timeout=120)
+                elif audio_ref.startswith("/v1/audio"):
+                    dl = requests.get(f"{ACESTEP_API_URL}{audio_ref}", timeout=120)
+                elif os.path.exists(audio_ref):
+                    with open(audio_ref, "rb") as src, open(output_path, "wb") as dst:
+                        dst.write(src.read())
+                    return output_path
+                else:
+                    dl = requests.get(
+                        f"{ACESTEP_API_URL}/v1/audio",
+                        params={"path": audio_ref},
+                        timeout=120,
+                    )
+
+                dl.raise_for_status()
+                with open(output_path, "wb") as dst:
+                    dst.write(dl.content)
+                return output_path
+
+            if status == 2:
+                raise RuntimeError(f"ACE-Step falló la generación: {task_info.get('error') or task_info}")
+
+        time.sleep(2.5)
+
+    raise TimeoutError(f"ACE-Step API superó el tiempo límite ({timeout_s}s) para task_id={task_id}")
+
+
+def _acestep_api_disponible() -> bool:
+    """Comprueba si el worker interno de ACE-Step 1.5 ya está escuchando."""
+    try:
+        resp = requests.get(f"{ACESTEP_API_URL}/docs", timeout=2)
+        return resp.status_code < 500
+    except Exception:
+        return False
+
+
+def _asegurar_acestep_worker() -> None:
+    """Arranca automáticamente el worker de ACE-Step 1.5 si no está activo."""
+    global _ACESTEP_PROCESS
+    if _acestep_api_disponible():
+        return
+
+    script_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "start_acestep_4050.ps1")
+    if not os.path.exists(script_path):
+        return
+
+    if _ACESTEP_PROCESS is None or _ACESTEP_PROCESS.poll() is not None:
+        print("[ACE-Step 1.5] Iniciando worker de canto automáticamente para RTX 4050...", flush=True)
+        _ACESTEP_PROCESS = subprocess.Popen(
+            ["powershell", "-ExecutionPolicy", "Bypass", "-File", script_path],
+            cwd=os.path.dirname(script_path),
+        )
+
+    deadline = time.time() + 600
+    while time.time() < deadline:
+        if _acestep_api_disponible():
+            print("[ACE-Step 1.5] Worker de canto listo.", flush=True)
+            return
+        if _ACESTEP_PROCESS.poll() is not None:
+            break
+        time.sleep(3)
+
+
+def _cargar_audio(path: str, tmpdir: str, tag: str) -> AudioSegment:
+    """Carga cualquier audio usando ffmpeg -> WAV para no depender de ffprobe en Windows."""
+    if path.lower().endswith(".wav"):
+        return AudioSegment.from_wav(path)
+    wav_path = os.path.join(tmpdir, f"{tag}.wav")
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", path, wav_path],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return AudioSegment.from_wav(wav_path)
+
+
+def _generar_canto_acestep_local(
+    src_audio_path: str,
+    lyrics: str,
+    language: str,
+    duration_s: float,
+    caption: str,
     tmpdir: str,
 ) -> str:
-    """Extrae la ventana de 6 s con mayor energía vocal limpia (RMS) en WAV mono 24 kHz."""
-    audio_voz = AudioSegment.from_mp3(local_voice)
-    ref_path = os.path.join(tmpdir, "speaker_ref.wav")
+    """Ejecuta ACE-Step 1.5 in-process si `acestep` está instalado en el mismo entorno Python."""
+    from acestep.inference import GenerationConfig, GenerationParams, generate_music
 
-    dur_total = len(audio_voz)
-    win_ms = 6000
-    if dur_total <= win_ms:
-        mejor_clip = audio_voz
-    else:
-        inicio_busqueda = 10000 if dur_total > 30000 else 0
-        mejor_clip = audio_voz[inicio_busqueda : inicio_busqueda + win_ms]
-        mejor_rms = mejor_clip.rms
-        for pos in range(inicio_busqueda, dur_total - win_ms + 1, 2000):
-            candidato = audio_voz[pos : pos + win_ms]
-            if candidato.rms > mejor_rms:
-                mejor_rms = candidato.rms
-                mejor_clip = candidato
-
-    mejor_clip = effects.normalize(mejor_clip.set_channels(1).set_frame_rate(24000), headroom=2.0)
-    mejor_clip.export(ref_path, format="wav")
-    return ref_path
-
-
-def _ajustar_duracion_voz(
-    wav_path: str,
-    max_duration_ms: int,
-    tmpdir: str,
-    idx: int,
-) -> AudioSegment:
-    """Ajusta el tempo de la voz sintetizada para que quepa en su ventana sin solaparse."""
-    voice = AudioSegment.from_wav(wav_path)
-    if max_duration_ms <= 0 or len(voice) <= max_duration_ms:
-        return voice
-
-    ratio = min(1.45, len(voice) / max_duration_ms)
-    if ratio > 1.05:
-        stretched_path = os.path.join(tmpdir, f"line_{idx}_fit.wav")
-        try:
-            subprocess.run(
-                [
-                    "ffmpeg", "-y", "-i", wav_path,
-                    "-filter:a", f"atempo={ratio:.3f}",
-                    stretched_path,
-                ],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            voice = AudioSegment.from_wav(stretched_path)
-        except Exception:
-            pass
-
-    if len(voice) > max_duration_ms:
-        voice = voice[:max_duration_ms].fade_out(min(120, max_duration_ms // 4))
-    return voice
+    handler = _get_acestep_handler()
+    params = GenerationParams(
+        task_type="cover",
+        src_audio=src_audio_path,
+        caption=caption,
+        lyrics=lyrics,
+        vocal_language=language,
+        audio_cover_strength=ACESTEP_COVER_STRENGTH,
+        duration=round(max(15.0, min(duration_s, 300.0)), 2),
+        inference_steps=ACESTEP_INFER_STEPS,
+    )
+    config = GenerationConfig(batch_size=1, audio_format="mp3")
+    result = generate_music(handler, None, params, config, save_dir=tmpdir)
+    if not getattr(result, "success", False) or not getattr(result, "audios", None):
+        raise RuntimeError(f"Error en ACE-Step local: {getattr(result, 'error', 'desconocido')}")
+    return result.audios[0]["path"]
 
 
 def generar_y_mezclar_tts_s3(
@@ -357,95 +541,78 @@ def generar_y_mezclar_tts_s3(
     instrumental_key: str,
     output_key: str,
     segmentos_whisper: list,
-    language: str = "en",
+    language: str = "es",
     instrumental_gain: int = -4,
     voice_gain: int = 1,
+    src_audio_key: str | None = None,
 ) -> str:
     """
-    Clona la voz de referencia con XTTS v2 para cada línea generada y la superpone
-    sobre la pista instrumental respetando los tiempos originales de Whisper.
+    Genera una canción cantada con ACE-Step 1.5 en modo 'cover' usando la pista base
+    como guía rítmica/melódica y la letra educativa generada, luego sube el MP3 final a S3.
 
-    Pasos:
-    1. Descarga la voz de referencia y la pista instrumental desde S3.
-    2. Extrae un clip limpio de referencia vocal (WAV mono 24 kHz).
-    3. Sintetiza cada verso mediante Coqui TTS (XTTS v2) y ajusta su duración.
-    4. Normaliza, unifica a 44.1 kHz estéreo y superpone cada segmento sin solapes.
-    5. Normaliza la mezcla final, exporta a MP3 192k y la sube a S3.
+    Usa primero el servidor local de ACE-Step 1.5 (`ACESTEP_API_URL`, por defecto
+    http://127.0.0.1:8001) y, si no está disponible, intenta la ejecución in-process.
     """
+    del voice_key, instrumental_gain, voice_gain  # No usados: ACE-Step 1.5 canta la mezcla completa
     s3 = boto3.client("s3")
-    tts = _get_tts_model()
 
-    generated_lines = _limpiar_lineas_letra(resultado)
+    lyrics = _formatear_letra_acestep(resultado)
+    vocal_lang = _normalizar_idioma_acestep(language)
+    caption = (
+        f"{ACESTEP_DEFAULT_CAPTION}, singing in {vocal_lang}"
+        if vocal_lang
+        else ACESTEP_DEFAULT_CAPTION
+    )
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-        local_voice = os.path.join(tmpdir, "voice.mp3")
-        local_instrumental = os.path.join(tmpdir, "instrumental.mp3")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
+        local_src = os.path.join(tmpdir, "src_audio.mp3")
+        guia_key = src_audio_key or instrumental_key
+        s3.download_file(bucket, guia_key, local_src)
 
-        s3.download_file(bucket, voice_key, local_voice)
-        s3.download_file(bucket, instrumental_key, local_instrumental)
+        audio_ref = _cargar_audio(local_src, tmpdir, "src_ref")
+        dur_audio_s = len(audio_ref) / 1000.0
+        if segmentos_whisper:
+            dur_seg_s = float(segmentos_whisper[-1].get("end", dur_audio_s)) + 2.0
+            duration_s = min(dur_audio_s, max(dur_seg_s, 20.0))
+        else:
+            duration_s = dur_audio_s
 
-        speaker_ref = _preparar_referencia_vocal(local_voice, segmentos_whisper, tmpdir)
+        raw_sung_path = os.path.join(tmpdir, "acestep_sung.mp3")
 
-        instrumental = AudioSegment.from_mp3(local_instrumental).set_frame_rate(44100).set_channels(2)
-        instrumental = effects.normalize(instrumental, headroom=2.0) + instrumental_gain
-        final_audio = instrumental
-
-        xtts_model = getattr(getattr(tts, "synthesizer", None), "tts_model", None)
-        gpt_cond_latent = None
-        speaker_embedding = None
-        if xtts_model is not None and hasattr(xtts_model, "get_conditioning_latents"):
-            gpt_cond_latent, speaker_embedding = xtts_model.get_conditioning_latents(
-                audio_path=[speaker_ref]
+        try:
+            _asegurar_acestep_worker()
+            print(f"[ACE-Step 1.5] Generando canción cantada ({ACESTEP_API_URL})...", flush=True)
+            sung_path = _generar_canto_acestep_api(
+                src_audio_path=local_src,
+                lyrics=lyrics,
+                language=vocal_lang,
+                duration_s=duration_s,
+                caption=caption,
+                output_path=raw_sung_path,
             )
-
-        max_len = min(len(generated_lines), len(segmentos_whisper))
-
-        for i in range(max_len):
+        except requests.exceptions.ConnectionError as api_err:
+            print(
+                f"[ACE-Step 1.5] API en {ACESTEP_API_URL} no disponible ({api_err}). "
+                "Intentando ejecución local in-process...",
+                flush=True,
+            )
             try:
-                text = generated_lines[i]
-                print(f"Generando línea {i + 1}/{max_len}", flush=True)
+                sung_path = _generar_canto_acestep_local(
+                    src_audio_path=local_src,
+                    lyrics=lyrics,
+                    language=vocal_lang,
+                    duration_s=duration_s,
+                    caption=caption,
+                    tmpdir=tmpdir,
+                )
+            except ImportError as imp_err:
+                raise RuntimeError(
+                    "No se pudo conectar con ACE-Step 1.5 API ni importar `acestep` localmente. "
+                    "Inicia el servidor ACE-Step 1.5 para RTX 4050 con `backend/start_acestep_4050.ps1` "
+                    f"o configura ACESTEP_API_URL (actual: {ACESTEP_API_URL})."
+                ) from imp_err
 
-                start_ms = int(segmentos_whisper[i]["start"] * 1000)
-                if i + 1 < max_len:
-                    next_start_ms = int(segmentos_whisper[i + 1]["start"] * 1000)
-                    max_dur_ms = max(400, next_start_ms - start_ms - 80)
-                else:
-                    max_dur_ms = max(400, len(final_audio) - start_ms)
-
-                if gpt_cond_latent is not None and speaker_embedding is not None:
-                    out = xtts_model.inference(
-                        text=text,
-                        language=language,
-                        gpt_cond_latent=gpt_cond_latent,
-                        speaker_embedding=speaker_embedding,
-                        enable_text_splitting=False,
-                    )
-                    wav_np = np.clip(np.asarray(out["wav"], dtype=np.float32), -1.0, 1.0)
-                    pcm16 = (wav_np * 32767.0).astype(np.int16)
-                    voice = AudioSegment(pcm16.tobytes(), frame_rate=24000, sample_width=2, channels=1)
-                    if len(voice) > max_dur_ms:
-                        wav_path = os.path.join(tmpdir, f"line_{i}.wav")
-                        voice.export(wav_path, format="wav")
-                        voice = _ajustar_duracion_voz(wav_path, max_dur_ms, tmpdir, i)
-                else:
-                    wav_path = os.path.join(tmpdir, f"line_{i}.wav")
-                    tts.tts_to_file(
-                        text=text,
-                        speaker_wav=speaker_ref,
-                        language=language,
-                        file_path=wav_path,
-                        split_sentences=False,
-                    )
-                    voice = _ajustar_duracion_voz(wav_path, max_dur_ms, tmpdir, i)
-
-                voice = voice.set_frame_rate(44100).set_channels(2)
-                voice = effects.normalize(voice, headroom=3.0) + voice_gain
-
-                print(f"Overlay línea {i + 1}/{max_len} en {start_ms} ms", flush=True)
-                final_audio = final_audio.overlay(voice, position=start_ms, gain_during_overlay=-5)
-            except Exception as e:
-                print(f"Error línea {i}: {e}", flush=True)
-
+        final_audio = _cargar_audio(sung_path, tmpdir, "sung_final").set_frame_rate(44100).set_channels(2)
         final_audio = effects.normalize(final_audio, headroom=1.0)
         final_local = os.path.join(tmpdir, "final.mp3")
         final_audio.export(final_local, format="mp3", bitrate="192k")

@@ -8,7 +8,7 @@ Vista de inicio de sesión / registro (login_4.py).
 Registro con confirmación automática y login con persistencia de Cognito ID.
 """
 
-API_BASE_URL = "http://127.0.0.1:8000"
+API_BASE_URL = "http://127.0.0.1:8080"
 
 
 def login_view(page: ft.Page):

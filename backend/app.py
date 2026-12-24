@@ -32,7 +32,7 @@ def pipeline(
     3. Separa la pista vocal e instrumental con Demucs.
     4. Transcribe la voz original con marcas de tiempo (Whisper).
     5. Genera la nueva letra educativa con AWS Bedrock y la guarda en S3.
-    6. Clona la voz con XTTS v2 y la mezcla sobre la pista instrumental.
+    6. Sintetiza la canción cantada con ACE-Step 1.5 (modo cover) siguiendo la melodía base.
     7. Genera una URL prefirmada del MP3 final y registra la canción en el Data Lake.
     """
     # 1. Subir archivos originales a S3
@@ -70,7 +70,7 @@ def pipeline(
         ContentType="text/plain; charset=utf-8",
     )
 
-    # 6. Clonar voz y mezclar sobre la pista instrumental (.mp3)
+    # 6. Sintetizar canción cantada con ACE-Step 1.5 (.mp3)
     output_key_final = f"outputs/{song_name}.mp3"
     generar_y_mezclar_tts_s3(
         resultado=resultado,
@@ -80,6 +80,7 @@ def pipeline(
         output_key=output_key_final,
         segmentos_whisper=datos_transcripcion["segmentos"],
         language=idioma,
+        src_audio_key=rutas_s3[1],
     )
 
     # 7. Generar URL prefirmada del resultado
