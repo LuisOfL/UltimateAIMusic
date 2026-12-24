@@ -1,4 +1,5 @@
 import flet as ft
+from theme import ACCENT_ERROR, ACCENT_PRIMARY, BG_ELEVATED, BG_PRIMARY, BG_SURFACE, BORDER_SUBTLE
 from views.menu.navbar import nav_bar
 
 def profile_view(page: ft.Page):
@@ -16,13 +17,9 @@ def profile_view(page: ft.Page):
     profile_card = ft.Container(
         margin=ft.margin.symmetric(horizontal=20, vertical=10),
         padding=ft.padding.all(20),
-        border_radius=ft.border_radius.all(20),
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.top_left,
-            end=ft.alignment.bottom_right,
-            colors=["#1E1B4B", "#0F172A"],
-        ),
-        border=ft.border.all(1, ft.Colors.with_opacity(0.15, ft.Colors.WHITE)),
+        border_radius=ft.border_radius.all(16),
+        bgcolor=BG_SURFACE,
+        border=ft.border.all(1, BORDER_SUBTLE),
         content=ft.Row(
             spacing=16,
             controls=[
@@ -30,9 +27,7 @@ def profile_view(page: ft.Page):
                     width=64,
                     height=64,
                     border_radius=ft.border_radius.all(32),
-                    gradient=ft.LinearGradient(
-                        colors=["#7C3AED", "#06B6D4"]
-                    ),
+                    bgcolor=ACCENT_PRIMARY,
                     alignment=ft.alignment.center,
                     content=ft.Text(
                         username[0].upper() if username else "U",
@@ -60,12 +55,12 @@ def profile_view(page: ft.Page):
             margin=ft.margin.symmetric(horizontal=20, vertical=4),
             padding=ft.padding.all(16),
             border_radius=ft.border_radius.all(14),
-            bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.WHITE),
-            border=ft.border.all(1, ft.Colors.with_opacity(0.08, ft.Colors.WHITE)),
+            bgcolor=BG_SURFACE,
+            border=ft.border.all(1, BORDER_SUBTLE),
             content=ft.Row(
                 spacing=12,
                 controls=[
-                    ft.Icon(icon, color="#06B6D4", size=20),
+                    ft.Icon(icon, color=ACCENT_PRIMARY, size=20),
                     ft.Column(
                         spacing=2,
                         controls=[
@@ -87,7 +82,7 @@ def profile_view(page: ft.Page):
         page.open(
             ft.SnackBar(
                 content=ft.Text("Sesión cerrada correctamente. Volviendo al inicio..."),
-                bgcolor="#7C3AED"
+                bgcolor=BG_ELEVATED
             )
         )
         page.go("/") # Redirige al inicio y la barra superior se actualizará sola
@@ -106,7 +101,7 @@ def profile_view(page: ft.Page):
             on_click=logout,
             style=ft.ButtonStyle(
                 color=ft.Colors.WHITE,
-                bgcolor="#DC2626",
+                bgcolor=ACCENT_ERROR,
                 shape=ft.RoundedRectangleBorder(radius=12),
                 padding=ft.padding.symmetric(vertical=14)
             )
@@ -133,12 +128,12 @@ def profile_view(page: ft.Page):
     main = ft.Container(
         content=body,
         expand=True,
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
     )
 
     return ft.View(
         route="/profile",
         controls=[main, nav_bar(page, active="home")], # Mantiene la barra de navegación activa
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
         padding=0,
     )

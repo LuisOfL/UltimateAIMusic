@@ -1,4 +1,5 @@
 import flet as ft
+from theme import ACCENT_PRIMARY, ACCENT_SECONDARY, ACCENT_SOFT, BG_PRIMARY, BG_SURFACE, BORDER_SUBTLE
 
 
 def option_two_view(page: ft.Page):
@@ -35,9 +36,9 @@ def option_two_view(page: ft.Page):
         hint_text="Escribe o pega aquí el texto educativo que quieres convertir en canción...",
         hint_style=ft.TextStyle(color=ft.Colors.with_opacity(0.3, ft.Colors.WHITE)),
         border_color=ft.Colors.with_opacity(0.15, ft.Colors.WHITE),
-        focused_border_color="#7C3AED",
+        focused_border_color=ACCENT_PRIMARY,
         color=ft.Colors.WHITE,
-        bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
+        bgcolor=BG_SURFACE,
         border_radius=ft.border_radius.all(14),
         text_size=14,
     )
@@ -59,26 +60,26 @@ def option_two_view(page: ft.Page):
             ft.dropdown.Option("clasica", "🎼 Clásica"),
             ft.dropdown.Option("folk", "🪕 Folk / Acústico"),
         ],
-        border_color=ft.Colors.with_opacity(0.2, ft.Colors.WHITE),
-        focused_border_color="#DB2777",
+        border_color=BORDER_SUBTLE,
+        focused_border_color=ACCENT_SECONDARY,
         color=ft.Colors.WHITE,
-        bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
+        bgcolor=BG_SURFACE,
         border_radius=ft.border_radius.all(12),
     )
 
     info_card = ft.Container(
         padding=ft.padding.all(14),
         border_radius=ft.border_radius.all(12),
-        bgcolor=ft.Colors.with_opacity(0.08, "#DB2777"),
-        border=ft.border.all(1, ft.Colors.with_opacity(0.2, "#DB2777")),
+        bgcolor=ft.Colors.with_opacity(0.1, ACCENT_SECONDARY),
+        border=ft.border.all(1, ft.Colors.with_opacity(0.25, ACCENT_SECONDARY)),
         content=ft.Row(
             controls=[
-                ft.Icon(ft.Icons.INFO_OUTLINE_ROUNDED, color="#F472B6", size=16),
+                ft.Icon(ft.Icons.INFO_OUTLINE_ROUNDED, color=ACCENT_SECONDARY, size=16),
                 ft.Container(width=8),
                 ft.Text(
                     "Esta función estará disponible próximamente.",
                     size=12,
-                    color=ft.Colors.with_opacity(0.7, ft.Colors.WHITE),
+                    color=ft.Colors.with_opacity(0.75, ft.Colors.WHITE),
                     expand=True,
                 ),
             ]
@@ -86,12 +87,8 @@ def option_two_view(page: ft.Page):
     )
 
     btn_generar = ft.Container(
-        border_radius=ft.border_radius.all(14),
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.center_left,
-            end=ft.alignment.center_right,
-            colors=["#DB2777", "#F59E0B"],
-        ),
+        border_radius=ft.border_radius.all(12),
+        bgcolor=ACCENT_PRIMARY,
         padding=ft.padding.symmetric(vertical=14),
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
@@ -102,11 +99,6 @@ def option_two_view(page: ft.Page):
             ],
         ),
         opacity=0.5,
-        shadow=ft.BoxShadow(
-            blur_radius=20,
-            color=ft.Colors.with_opacity(0.3, "#DB2777"),
-            offset=ft.Offset(0, 6),
-        ),
     )
 
     body = ft.Column(
@@ -140,12 +132,12 @@ def option_two_view(page: ft.Page):
     main = ft.Container(
         content=body,
         expand=True,
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
     )
 
     return ft.View(
         route="/option_two",
         controls=[main],
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
         padding=0,
     )

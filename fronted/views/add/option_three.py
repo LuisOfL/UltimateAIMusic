@@ -1,4 +1,5 @@
 import flet as ft
+from theme import ACCENT_SAGE, ACCENT_SAGE_SOFT, BG_PRIMARY, BG_SURFACE, BORDER_SUBTLE
 
 
 def option_three_view(page: ft.Page):
@@ -43,7 +44,7 @@ def option_three_view(page: ft.Page):
                     width=3,
                     height=h,
                     border_radius=ft.border_radius.all(2),
-                    bgcolor=ft.Colors.with_opacity(0.2 + (i % 5) * 0.07, "#059669"),
+                    bgcolor=ft.Colors.with_opacity(0.25 + (i % 5) * 0.08, ACCENT_SAGE),
                 )
                 for i, h in enumerate([10, 18, 30, 22, 40, 28, 50, 34, 42, 20, 36, 26, 48, 32, 24, 38, 16, 44, 28, 20])
             ],
@@ -69,16 +70,7 @@ def option_three_view(page: ft.Page):
         width=80,
         height=80,
         border_radius=ft.border_radius.all(40),
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.top_left,
-            end=ft.alignment.bottom_right,
-            colors=["#059669", "#0891B2"],
-        ),
-        shadow=ft.BoxShadow(
-            blur_radius=30,
-            color=ft.Colors.with_opacity(0.5, "#059669"),
-            offset=ft.Offset(0, 8),
-        ),
+        bgcolor=ACCENT_SAGE,
         content=ft.Icon(ft.Icons.MIC_ROUNDED, color=ft.Colors.WHITE, size=36),
         alignment=ft.alignment.center,
         ink=True,
@@ -87,16 +79,16 @@ def option_three_view(page: ft.Page):
     info_card = ft.Container(
         padding=ft.padding.all(14),
         border_radius=ft.border_radius.all(12),
-        bgcolor=ft.Colors.with_opacity(0.08, "#059669"),
-        border=ft.border.all(1, ft.Colors.with_opacity(0.2, "#059669")),
+        bgcolor=ft.Colors.with_opacity(0.1, ACCENT_SAGE),
+        border=ft.border.all(1, ft.Colors.with_opacity(0.25, ACCENT_SAGE)),
         content=ft.Row(
             controls=[
-                ft.Icon(ft.Icons.INFO_OUTLINE_ROUNDED, color="#34D399", size=16),
+                ft.Icon(ft.Icons.INFO_OUTLINE_ROUNDED, color=ACCENT_SAGE_SOFT, size=16),
                 ft.Container(width=8),
                 ft.Text(
                     "Esta función estará disponible próximamente.",
                     size=12,
-                    color=ft.Colors.with_opacity(0.7, ft.Colors.WHITE),
+                    color=ft.Colors.with_opacity(0.75, ft.Colors.WHITE),
                     expand=True,
                 ),
             ]
@@ -105,9 +97,9 @@ def option_three_view(page: ft.Page):
 
     tips = ft.Container(
         padding=ft.padding.all(16),
-        border_radius=ft.border_radius.all(16),
-        bgcolor=ft.Colors.with_opacity(0.05, ft.Colors.WHITE),
-        border=ft.border.all(1, ft.Colors.with_opacity(0.08, ft.Colors.WHITE)),
+        border_radius=ft.border_radius.all(14),
+        bgcolor=BG_SURFACE,
+        border=ft.border.all(1, BORDER_SUBTLE),
         content=ft.Column(
             spacing=10,
             controls=[
@@ -116,7 +108,7 @@ def option_three_view(page: ft.Page):
                     ft.Row(
                         spacing=8,
                         controls=[
-                            ft.Icon(ft.Icons.CHECK_CIRCLE_OUTLINE_ROUNDED, color="#34D399", size=15),
+                            ft.Icon(ft.Icons.CHECK_CIRCLE_OUTLINE_ROUNDED, color=ACCENT_SAGE_SOFT, size=15),
                             ft.Text(tip, size=12, color=ft.Colors.with_opacity(0.55, ft.Colors.WHITE), expand=True),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -160,12 +152,12 @@ def option_three_view(page: ft.Page):
     main = ft.Container(
         content=body,
         expand=True,
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
     )
 
     return ft.View(
         route="/option_three",
         controls=[main],
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
         padding=0,
     )

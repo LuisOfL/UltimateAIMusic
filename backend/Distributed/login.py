@@ -2,14 +2,15 @@ import boto3
 import hmac
 import hashlib
 import base64
+import os
 from fastapi import HTTPException
 import psycopg2
 
 # Configuración
 COGNITO_CLIENT = boto3.client('cognito-idp', region_name='us-east-2')
-CLIENT_ID     = '7u2c6fkvotf6enh7hhftsstu1b'
-CLIENT_SECRET = '1lqkfh08csgocf76pnf9*************'
-USER_POOL_ID  = 'us-east-2_8yKinp7Md'  
+CLIENT_ID     = os.environ.get('COGNITO_CLIENT_ID', '37nfva0lkh948j7d25mqvkostf')
+CLIENT_SECRET = os.environ.get('COGNITO_CLIENT_SECRET', '')
+USER_POOL_ID  = os.environ.get('COGNITO_USER_POOL_ID', 'us-east-2_8tVop4j3e')
 
 DB_HOST = "seal-users.c180so2u4aci.us-east-2.rds.amazonaws.com"
 DB_NAME = "Users"

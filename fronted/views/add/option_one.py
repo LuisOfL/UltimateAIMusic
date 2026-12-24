@@ -1,6 +1,18 @@
 import flet as ft
 import httpx
 import os
+from theme import (
+    ACCENT_ERROR,
+    ACCENT_ERROR_SOFT,
+    ACCENT_PRIMARY,
+    ACCENT_SAGE,
+    ACCENT_SAGE_SOFT,
+    ACCENT_SECONDARY,
+    ACCENT_SOFT,
+    BG_PRIMARY,
+    BG_SURFACE,
+    BORDER_SUBTLE,
+)
 
 BACKEND_URL = "http://127.0.0.1:8000/pipeline"
 
@@ -21,20 +33,20 @@ def option_one_view(page: ft.Page):
         visible=False,
         padding=ft.padding.all(12),
         border_radius=ft.border_radius.all(12),
-        bgcolor=ft.Colors.with_opacity(0.12, "#059669"),
-        border=ft.border.all(1, ft.Colors.with_opacity(0.3, "#059669")),
+        bgcolor=ft.Colors.with_opacity(0.12, ACCENT_SAGE),
+        border=ft.border.all(1, ft.Colors.with_opacity(0.3, ACCENT_SAGE)),
         content=ft.Row(
             controls=[
-                ft.Icon(ft.Icons.CHECK_CIRCLE_ROUNDED, color="#34D399", size=18),
+                ft.Icon(ft.Icons.CHECK_CIRCLE_ROUNDED, color=ACCENT_SAGE_SOFT, size=18),
                 ft.Container(width=8),
                 ft.Text("¡Canción lista! Puedes reproducirla o descargarla.", size=13,
-                        color="#34D399", weight=ft.FontWeight.W_500),
+                        color=ACCENT_SAGE_SOFT, weight=ft.FontWeight.W_500),
             ]
         ),
     )
 
     progress_bar = ft.ProgressBar(
-        value=0, color="#7C3AED",
+        value=0, color=ACCENT_PRIMARY,
         bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.WHITE),
         border_radius=ft.border_radius.all(4),
         visible=False,
@@ -78,12 +90,8 @@ def option_one_view(page: ft.Page):
         visible=False,
         on_click=None,
         ink=True,
-        border_radius=ft.border_radius.all(14),
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.center_left,
-            end=ft.alignment.center_right,
-            colors=["#7C3AED", "#06B6D4"],
-        ),
+        border_radius=ft.border_radius.all(12),
+        bgcolor=ACCENT_PRIMARY,
         padding=ft.padding.symmetric(horizontal=20, vertical=12),
         content=ft.Row(
             spacing=8,
@@ -161,7 +169,7 @@ def option_one_view(page: ft.Page):
         bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
         content=ft.Row(
             controls=[
-                ft.ProgressRing(width=18, height=18, stroke_width=2, color="#7C3AED"),
+                ft.ProgressRing(width=18, height=18, stroke_width=2, color=ACCENT_PRIMARY),
                 ft.Container(width=12),
                 ft.Text("Procesando… esto puede tardar unos minutos.", size=13,
                         color=ft.Colors.with_opacity(0.6, ft.Colors.WHITE)),
@@ -173,13 +181,13 @@ def option_one_view(page: ft.Page):
         visible=False,
         padding=ft.padding.all(12),
         border_radius=ft.border_radius.all(12),
-        bgcolor=ft.Colors.with_opacity(0.12, "#DC2626"),
-        border=ft.border.all(1, ft.Colors.with_opacity(0.3, "#DC2626")),
+        bgcolor=ft.Colors.with_opacity(0.12, ACCENT_ERROR),
+        border=ft.border.all(1, ft.Colors.with_opacity(0.3, ACCENT_ERROR)),
         content=ft.Row(
             controls=[
-                ft.Icon(ft.Icons.ERROR_OUTLINE_ROUNDED, color="#F87171", size=18),
+                ft.Icon(ft.Icons.ERROR_OUTLINE_ROUNDED, color=ACCENT_ERROR_SOFT, size=18),
                 ft.Container(width=8),
-                ft.Text("", size=12, color="#F87171", expand=True),
+                ft.Text("", size=12, color=ACCENT_ERROR_SOFT, expand=True),
             ]
         ),
     )
@@ -199,12 +207,12 @@ def option_one_view(page: ft.Page):
             if modo["tipo"] == 1:
                 estado["pdf_path"] = f.path
                 texto_pdf.value = f"📄 {f.name}"
-                texto_pdf.color = "#A78BFA"
+                texto_pdf.color = ACCENT_SOFT
                 texto_pdf.italic = False
             else:
                 estado["mp3_path"] = f.path
                 texto_mp3.value = f"🎵 {f.name}"
-                texto_mp3.color = "#06B6D4"
+                texto_mp3.color = ACCENT_SECONDARY
                 texto_mp3.italic = False
             page.update()
 
@@ -254,22 +262,18 @@ def option_one_view(page: ft.Page):
             ft.dropdown.Option("zh", "🇨🇳 中文 (Chino)"),
             ft.dropdown.Option("hi", "🇮🇳 हिन्दी (Hindi)"),
         ],
-        border_color=ft.Colors.with_opacity(0.2, ft.Colors.WHITE),
-        focused_border_color="#7C3AED",
+        border_color=BORDER_SUBTLE,
+        focused_border_color=ACCENT_PRIMARY,
         color=ft.Colors.WHITE,
-        bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
+        bgcolor=BG_SURFACE,
         border_radius=ft.border_radius.all(12),
     )
 
     btn_procesar = ft.Container(
         on_click=None,
         ink=True,
-        border_radius=ft.border_radius.all(14),
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.center_left,
-            end=ft.alignment.center_right,
-            colors=["#059669", "#0891B2"],
-        ),
+        border_radius=ft.border_radius.all(12),
+        bgcolor=ACCENT_PRIMARY,
         padding=ft.padding.symmetric(vertical=14),
         content=ft.Row(
             alignment=ft.MainAxisAlignment.CENTER,
@@ -279,11 +283,6 @@ def option_one_view(page: ft.Page):
                 ft.Text("Procesar y generar canción", color=ft.Colors.WHITE,
                         weight=ft.FontWeight.W_700, size=14),
             ],
-        ),
-        shadow=ft.BoxShadow(
-            blur_radius=20,
-            color=ft.Colors.with_opacity(0.35, "#059669"),
-            offset=ft.Offset(0, 6),
         ),
     )
 
@@ -424,11 +423,7 @@ def option_one_view(page: ft.Page):
                         width=24,
                         height=24,
                         border_radius=ft.border_radius.all(8),
-                        gradient=ft.LinearGradient(
-                            begin=ft.alignment.top_left,
-                            end=ft.alignment.bottom_right,
-                            colors=["#7C3AED", "#06B6D4"],
-                        ),
+                        bgcolor=ACCENT_PRIMARY,
                         content=ft.Text(str(num), size=11, color=ft.Colors.WHITE, weight=ft.FontWeight.W_700,
                                         text_align=ft.TextAlign.CENTER),
                         alignment=ft.alignment.center,
@@ -454,8 +449,8 @@ def option_one_view(page: ft.Page):
                         ft.Row(
                             spacing=12,
                             controls=[
-                                upload_card(ft.Icons.PICTURE_AS_PDF_ROUNDED, "PDF", "#A78BFA", pick_pdf, texto_pdf),
-                                upload_card(ft.Icons.MUSIC_NOTE_ROUNDED, "MP3", "#06B6D4", pick_mp3, texto_mp3),
+                                upload_card(ft.Icons.PICTURE_AS_PDF_ROUNDED, "PDF", ACCENT_PRIMARY, pick_pdf, texto_pdf),
+                                upload_card(ft.Icons.MUSIC_NOTE_ROUNDED, "MP3", ACCENT_SECONDARY, pick_mp3, texto_mp3),
                             ],
                         ),
                         section(3, "Generar"),
@@ -478,12 +473,12 @@ def option_one_view(page: ft.Page):
     main = ft.Container(
         content=body,
         expand=True,
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
     )
 
     return ft.View(
         route="/option_one",
         controls=[main],
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
         padding=0,
     )

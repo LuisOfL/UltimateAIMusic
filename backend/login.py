@@ -6,17 +6,27 @@ import base64
 import hashlib
 import hmac
 import os
+from pathlib import Path
 
 import boto3
 from fastapi import HTTPException
 import psycopg2
 
+# Carga variables locales desde backend/.env si existe (sin exponer secretos en git)
+_env_path = Path(__file__).resolve().parent / ".env"
+if _env_path.exists():
+    for _line in _env_path.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip())
+
 # ── Configuración de Amazon Cognito ──────────────────────────────────────────
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-2")
 COGNITO_CLIENT = boto3.client("cognito-idp", region_name=AWS_REGION)
-CLIENT_ID = os.environ.get("COGNITO_CLIENT_ID", "7u2c6fkvotf6enh7hhftsstu1b")
-CLIENT_SECRET = os.environ.get("COGNITO_CLIENT_SECRET", "1lqkfh08csgocf76pnf9*************")
-USER_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "us-east-2_8yKinp7Md")
+CLIENT_ID = os.environ.get("COGNITO_CLIENT_ID", "37nfva0lkh948j7d25mqvkostf")
+CLIENT_SECRET = os.environ.get("COGNITO_CLIENT_SECRET", "")
+USER_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "us-east-2_8tVop4j3e")
 
 # ── Configuración de Amazon RDS (PostgreSQL - OLTP Users) ────────────────────
 DB_HOST = os.environ.get("DB_HOST", "seal-users.c180so2u4aci.us-east-2.rds.amazonaws.com")
@@ -86,29 +96,32 @@ def registrar_usuario(
 
         print(f"Usuario {email} confirmado en Cognito. Sincronizando perfil en RDS...")
 
-        # 4. Inserción directa en PostgreSQL (OLTP Users)
-        conn = psycopg2.connect(
-            host=DB_HOST,
-            database=DB_NAME,
-            user=DB_USER,
-            password=DB_PASS,
-            connect_timeout=5,
-        )
+        # 4. Inserción directa en PostgreSQL (OLTP Users) — no bloquea si RDS no está disponible
         try:
-            with conn.cursor() as cur:
-                query = """
-                    INSERT INTO usuarios (cognito_id, email, username, birthdate, country, state)
-                    VALUES (%s, %s, %s, %s, %s, %s);
-                """
-                cur.execute(
-                    query,
-                    (cognito_id, email, username, birthdate, country, state),
-                )
-            conn.commit()
-        finally:
-            conn.close()
+            conn = psycopg2.connect(
+                host=DB_HOST,
+                database=DB_NAME,
+                user=DB_USER,
+                password=DB_PASS,
+                connect_timeout=5,
+            )
+            try:
+                with conn.cursor() as cur:
+                    query = """
+                        INSERT INTO usuarios (cognito_id, email, username, birthdate, country, state)
+                        VALUES (%s, %s, %s, %s, %s, %s);
+                    """
+                    cur.execute(
+                        query,
+                        (cognito_id, email, username, birthdate, country, state),
+                    )
+                conn.commit()
+                print(f"¡Usuario {email} guardado con éxito en la base de datos Users!")
+            finally:
+                conn.close()
+        except Exception as db_err:
+            print(f"[Advertencia RDS] No se pudo sincronizar perfil en PostgreSQL: {db_err}")
 
-        print(f"¡Usuario {email} guardado con éxito en la base de datos Users!")
         return {"message": "Usuario registrado exitosamente"}
 
     except COGNITO_CLIENT.exceptions.UsernameExistsException:

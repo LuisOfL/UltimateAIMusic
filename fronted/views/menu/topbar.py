@@ -1,4 +1,5 @@
 import flet as ft
+from theme import ACCENT_PRIMARY, BG_SURFACE, BORDER_SUBTLE
 
 """
 Componente compartido: barra superior dinámica basada en sesión
@@ -14,7 +15,7 @@ def top_bar(page: ft.Page):
             content=ft.Row(
                 spacing=6,
                 controls=[
-                    ft.Icon(ft.Icons.ACCOUNT_CIRCLE_ROUNDED, color="#06B6D4", size=20),
+                    ft.Icon(ft.Icons.ACCOUNT_CIRCLE_ROUNDED, color=ACCENT_PRIMARY, size=20),
                     ft.Text("Mi Perfil", color=ft.Colors.WHITE, size=14, weight=ft.FontWeight.W_600),
                 ]
             ),
@@ -32,11 +33,11 @@ def top_bar(page: ft.Page):
 
     return ft.Container(
         padding=ft.padding.only(left=20, right=20, top=15, bottom=10),
-        bgcolor=ft.Colors.with_opacity(0.85, "#0F0A1A"),
+        bgcolor=BG_SURFACE,
         border=ft.border.only(
             bottom=ft.BorderSide(
                 1,
-                ft.Colors.with_opacity(0.12, ft.Colors.WHITE)
+                BORDER_SUBTLE
             )
         ),
         content=ft.Row(

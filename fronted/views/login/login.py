@@ -1,6 +1,7 @@
 import flet as ft
 import datetime
 import httpx
+from theme import ACCENT_ERROR, ACCENT_PRIMARY, ACCENT_SAGE, ACCENT_SOFT, BG_PRIMARY, BG_SURFACE, BORDER_SUBTLE
 
 """
 Vista de inicio de sesión / registro (login_4.py).
@@ -18,7 +19,7 @@ def login_view(page: ft.Page):
         page.open(
             ft.SnackBar(
                 content=ft.Text(message),
-                bgcolor="#DC2626" if error else "#059669",
+                bgcolor=ACCENT_ERROR if error else ACCENT_SAGE,
             )
         )
 
@@ -39,10 +40,10 @@ def login_view(page: ft.Page):
             prefix_icon=icon,
             label_style=ft.TextStyle(color=ft.Colors.with_opacity(0.5, ft.Colors.WHITE)),
             color=ft.Colors.WHITE,
-            bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
-            border_color=ft.Colors.with_opacity(0.15, ft.Colors.WHITE),
-            focused_border_color="#7C3AED",
-            border_radius=ft.border_radius.all(14),
+            bgcolor=BG_SURFACE,
+            border_color=BORDER_SUBTLE,
+            focused_border_color=ACCENT_PRIMARY,
+            border_radius=ft.border_radius.all(12),
             text_size=14,
         )
 
@@ -64,18 +65,10 @@ def login_view(page: ft.Page):
     logo_icon = ft.Container(
         width=72,
         height=72,
-        border_radius=ft.border_radius.all(22),
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.top_left,
-            end=ft.alignment.bottom_right,
-            colors=["#7C3AED", "#06B6D4"],
-        ),
-        content=ft.Icon(ft.Icons.MUSIC_NOTE_ROUNDED, size=36, color=ft.Colors.WHITE),
-        shadow=ft.BoxShadow(
-            blur_radius=24,
-            color=ft.Colors.with_opacity(0.4, "#7C3AED"),
-            offset=ft.Offset(0, 6),
-        ),
+        border_radius=ft.border_radius.all(20),
+        bgcolor=BG_SURFACE,
+        border=ft.border.all(1.5, BORDER_SUBTLE),
+        content=ft.Icon(ft.Icons.MUSIC_NOTE_ROUNDED, size=34, color=ACCENT_PRIMARY),
         alignment=ft.alignment.center,
     )
 
@@ -133,7 +126,7 @@ def login_view(page: ft.Page):
                 alignment=ft.alignment.center_right,
                 content=ft.TextButton(
                     "¿Olvidaste tu contraseña?",
-                    style=ft.ButtonStyle(color="#06B6D4"),
+                    style=ft.ButtonStyle(color=ACCENT_SOFT),
                     on_click=lambda e: show_snack("Función disponible próximamente"),
                 ),
             ),
@@ -175,10 +168,10 @@ def login_view(page: ft.Page):
         options=[ft.dropdown.Option(c) for c in countries],
         label_style=ft.TextStyle(color=ft.Colors.with_opacity(0.5, ft.Colors.WHITE)),
         color=ft.Colors.WHITE,
-        bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
-        border_color=ft.Colors.with_opacity(0.15, ft.Colors.WHITE),
-        focused_border_color="#7C3AED",
-        border_radius=ft.border_radius.all(14),
+        bgcolor=BG_SURFACE,
+        border_color=BORDER_SUBTLE,
+        focused_border_color=ACCENT_PRIMARY,
+        border_radius=ft.border_radius.all(12),
     )
 
     state_field             = styled_field("Estado / Provincia", ft.Icons.LOCATION_ON_OUTLINED)
@@ -215,12 +208,8 @@ def login_view(page: ft.Page):
 
     submit_btn = ft.Container(
         ink=True,
-        border_radius=ft.border_radius.all(14),
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.center_left,
-            end=ft.alignment.center_right,
-            colors=["#7C3AED", "#06B6D4"],
-        ),
+        border_radius=ft.border_radius.all(12),
+        bgcolor=ACCENT_PRIMARY,
         padding=ft.padding.symmetric(vertical=14),
         alignment=ft.alignment.center,
         content=ft.Row(
@@ -228,15 +217,10 @@ def login_view(page: ft.Page):
             spacing=10,
             controls=[submit_spinner, submit_btn_text],
         ),
-        shadow=ft.BoxShadow(
-            blur_radius=20,
-            color=ft.Colors.with_opacity(0.3, "#7C3AED"),
-            offset=ft.Offset(0, 6),
-        ),
     )
 
     switch_text = ft.Text("¿No tienes cuenta?", size=12, color=ft.Colors.with_opacity(0.5, ft.Colors.WHITE))
-    switch_link = ft.TextButton("Regístrate", style=ft.ButtonStyle(color="#06B6D4"))
+    switch_link = ft.TextButton("Regístrate", style=ft.ButtonStyle(color=ACCENT_SOFT))
 
     switch_row = ft.Row(
         alignment=ft.MainAxisAlignment.CENTER,
@@ -349,8 +333,8 @@ def login_view(page: ft.Page):
         register_form.visible  = not is_login
 
         if is_login:
-            tab_login.bgcolor          = ft.Colors.with_opacity(0.15, "#7C3AED")
-            tab_login.content.color    = "#06B6D4"
+            tab_login.bgcolor          = ft.Colors.with_opacity(0.16, ACCENT_PRIMARY)
+            tab_login.content.color    = ACCENT_SOFT
             tab_register.bgcolor       = ft.Colors.TRANSPARENT
             tab_register.content.color = ft.Colors.with_opacity(0.5, ft.Colors.WHITE)
             title_text.value           = "Bienvenido de nuevo"
@@ -359,8 +343,8 @@ def login_view(page: ft.Page):
             switch_text.value          = "¿No tienes cuenta?"
             switch_link.text           = "Regístrate"
         else:
-            tab_register.bgcolor       = ft.Colors.with_opacity(0.15, "#7C3AED")
-            tab_register.content.color = "#06B6D4"
+            tab_register.bgcolor       = ft.Colors.with_opacity(0.16, ACCENT_PRIMARY)
+            tab_register.content.color = ACCENT_SOFT
             tab_login.bgcolor          = ft.Colors.TRANSPARENT
             tab_login.content.color    = ft.Colors.with_opacity(0.5, ft.Colors.WHITE)
             title_text.value           = "Crea tu cuenta"
@@ -418,16 +402,12 @@ def login_view(page: ft.Page):
     main = ft.Container(
         content=body,
         expand=True,
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.top_center,
-            end=ft.alignment.bottom_center,
-            colors=["#0F0A1A", "#0A0F1A", "#0F0A1A"],
-        ),
+        bgcolor=BG_PRIMARY,
     )
 
     return ft.View(
         route="/login",
         controls=[main],
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
         padding=0,
     )

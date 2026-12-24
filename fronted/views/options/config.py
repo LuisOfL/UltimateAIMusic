@@ -1,4 +1,5 @@
 import flet as ft
+from theme import ACCENT_PRIMARY, ACCENT_SOFT, BG_ELEVATED, BG_PRIMARY, BG_SURFACE, BORDER_SUBTLE
 from views.menu.navbar import nav_bar
 
 def config_view(page: ft.Page):
@@ -53,32 +54,25 @@ def config_view(page: ft.Page):
             ),
         )
 
-    toggle_dark = ft.Switch(value=True, active_color="#7C3AED", scale=0.8)
-    toggle_notif = ft.Switch(value=False, active_color="#7C3AED", scale=0.8)
+    toggle_dark = ft.Switch(value=True, active_color=ACCENT_PRIMARY, scale=0.8)
+    toggle_notif = ft.Switch(value=False, active_color=ACCENT_PRIMARY, scale=0.8)
 
     # Tarjeta de perfil
     profile_card = ft.Container(
         margin=ft.margin.symmetric(horizontal=20),
         padding=ft.padding.all(18),
-        border_radius=ft.border_radius.all(20),
-        gradient=ft.LinearGradient(
-            begin=ft.alignment.top_left,
-            end=ft.alignment.bottom_right,
-            colors=["#1E1040", "#0E3040"],
-        ),
-        border=ft.border.all(1, ft.Colors.with_opacity(0.15, ft.Colors.WHITE)),
+        border_radius=ft.border_radius.all(16),
+        bgcolor=BG_SURFACE,
+        border=ft.border.all(1, BORDER_SUBTLE),
         content=ft.Row(
             controls=[
                 ft.Container(
                     width=54,
                     height=54,
-                    border_radius=ft.border_radius.all(17),
-                    gradient=ft.LinearGradient(
-                        begin=ft.alignment.top_left,
-                        end=ft.alignment.bottom_right,
-                        colors=["#7C3AED", "#06B6D4"],
-                    ),
-                    content=ft.Icon(ft.Icons.PERSON_ROUNDED, color=ft.Colors.WHITE, size=28),
+                    border_radius=ft.border_radius.all(16),
+                    bgcolor=BG_ELEVATED,
+                    border=ft.border.all(1, BORDER_SUBTLE),
+                    content=ft.Icon(ft.Icons.PERSON_ROUNDED, color=ACCENT_PRIMARY, size=28),
                 ),
                 ft.Container(width=14),
                 ft.Column(
@@ -92,8 +86,8 @@ def config_view(page: ft.Page):
                 ft.Container(
                     padding=ft.padding.symmetric(horizontal=12, vertical=5),
                     border_radius=ft.border_radius.all(20),
-                    bgcolor=ft.Colors.with_opacity(0.15, "#7C3AED"),
-                    content=ft.Text("FREE", size=11, color="#A78BFA", weight=ft.FontWeight.W_700),
+                    bgcolor=ft.Colors.with_opacity(0.15, ACCENT_PRIMARY),
+                    content=ft.Text("FREE", size=11, color=ACCENT_SOFT, weight=ft.FontWeight.W_700),
                 ),
             ],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -123,12 +117,12 @@ def config_view(page: ft.Page):
     main = ft.Container(
         content=content,
         expand=True,
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
     )
 
     return ft.View(
         route="/config",
         controls=[main, nav_bar(page, active="config")],
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
         padding=0,
     )

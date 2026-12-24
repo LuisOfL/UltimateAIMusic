@@ -3,6 +3,7 @@ import boto3
 import re as _re
 import requests
 import threading
+from theme import ACCENT_ERROR_SOFT, ACCENT_PRIMARY, ACCENT_SAGE_SOFT, ACCENT_SOFT, BG_PRIMARY, BORDER_SUBTLE
 from views.menu.navbar import nav_bar
 from views.menu.topbar import top_bar
 
@@ -12,19 +13,19 @@ PREFIX = "outputs/"
 S3_BASE_URL = f"https://{BUCKET_NAME}.s3.amazonaws.com/"
 FASTAPI_TELEMETRIA_URL = "http://127.0.0.1:8000/api/v1/telemetria"
 
-# Paletas de colores para las tarjetas (estilo Pinterest variado)
+# Paletas de colores sobrias para las carátulas (estilo vinilo / editorial)
 CARD_PALETTES = [
-    ["#4C1D95", "#7C3AED"],   # Violeta profundo
-    ["#1E3A8A", "#3B82F6"],   # Azul marino
-    ["#134E4A", "#0D9488"],   # Verde esmeralda
-    ["#7C2D12", "#EA580C"],   # Naranja quemado
-    ["#1E1B4B", "#4F46E5"],   # Índigo oscuro
-    ["#831843", "#EC4899"],   # Rosa fucsia
-    ["#164E63", "#06B6D4"],   # Cian profundo
-    ["#3B0764", "#A855F7"],   # Púrpura eléctrico
+    ["#2B211E", "#5C3D32"],   # Terracota oscuro
+    ["#1B2432", "#354966"],   # Azul pizarra
+    ["#1A2923", "#2F5445"],   # Verde bosque
+    ["#2E261D", "#614D36"],   # Ocre / Madera
+    ["#25232E", "#464259"],   # Grafito ciruela
+    ["#2C1E24", "#5C3846"],   # Borgoña apagado
+    ["#1C262B", "#344C57"],   # Petróleo mate
+    ["#262626", "#454545"],   # Carbón estudio
 ]
 
-CARD_HEIGHTS = [110, 140, 120, 160, 125, 145, 115, 135]
+CARD_HEIGHT = 135
 
 MUSIC_ICONS = [
     ft.Icons.MUSIC_NOTE_ROUNDED,
@@ -96,15 +97,15 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
         color=ft.Colors.with_opacity(0.55, ft.Colors.WHITE),
     )
 
-    btn_play_icon = ft.Icon(ft.Icons.PLAY_ARROW_ROUNDED, color="#0F0A1A", size=34)
+    btn_play_icon = ft.Icon(ft.Icons.PLAY_ARROW_ROUNDED, color=ft.Colors.WHITE, size=34)
 
     slider_progreso = ft.Slider(
         min=0,
         max=100,
         value=0,
-        active_color="#A78BFA",
+        active_color=ACCENT_PRIMARY,
         inactive_color=ft.Colors.with_opacity(0.18, ft.Colors.WHITE),
-        thumb_color="#7C3AED",
+        thumb_color=ACCENT_SOFT,
         expand=True,
     )
 
@@ -115,13 +116,13 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
     txt_dislikes = ft.Text("0", size=13, color=ft.Colors.with_opacity(0.7, ft.Colors.WHITE))
     btn_like = ft.IconButton(
         icon=ft.Icons.THUMB_UP_OUTLINED,
-        icon_color="#34D399",
+        icon_color=ACCENT_SAGE_SOFT,
         icon_size=22,
         tooltip="Me gusta",
     )
     btn_dislike = ft.IconButton(
         icon=ft.Icons.THUMB_DOWN_OUTLINED,
-        icon_color="#F87171",
+        icon_color=ACCENT_ERROR_SOFT,
         icon_size=22,
         tooltip="No me gusta",
     )
@@ -129,20 +130,16 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
     caratula_gradient = ft.LinearGradient(
         begin=ft.alignment.top_left,
         end=ft.alignment.bottom_right,
-        colors=["#7C3AED", "#06B6D4"],
+        colors=CARD_PALETTES[0],
     )
     caratula_icon = ft.Icon(ft.Icons.MUSIC_NOTE_ROUNDED, size=72, color=ft.Colors.WHITE)
     caratula_container = ft.Container(
         width=220,
         height=220,
-        border_radius=ft.border_radius.all(28),
+        border_radius=ft.border_radius.all(24),
         gradient=caratula_gradient,
+        border=ft.border.all(1, BORDER_SUBTLE),
         alignment=ft.alignment.center,
-        shadow=ft.BoxShadow(
-            blur_radius=40,
-            color=ft.Colors.with_opacity(0.35, "#7C3AED"),
-            offset=ft.Offset(0, 12),
-        ),
         content=caratula_icon,
     )
 
@@ -155,7 +152,7 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=14,
             controls=[
-                ft.ProgressRing(color="#7C3AED", width=38, height=38, stroke_width=3),
+                ft.ProgressRing(color=ACCENT_PRIMARY, width=38, height=38, stroke_width=3),
                 ft.Text(
                     "Conectando con AWS S3...",
                     color=ft.Colors.with_opacity(0.5, ft.Colors.WHITE),
@@ -398,7 +395,7 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
     def _crear_tarjeta(key: str, idx: int):
         nombre = limpiar_nombre(key)
         paleta = CARD_PALETTES[idx % len(CARD_PALETTES)]
-        altura_imagen = CARD_HEIGHTS[idx % len(CARD_HEIGHTS)]
+        altura_imagen = CARD_HEIGHT
         icono = MUSIC_ICONS[idx % len(MUSIC_ICONS)]
 
         tarjeta = ft.Container(
@@ -451,10 +448,12 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
                         ),
                     ),
                     ft.Container(
+                        height=74,
                         padding=ft.padding.symmetric(horizontal=10, vertical=10),
                         bgcolor=ft.Colors.with_opacity(0.04, ft.Colors.WHITE),
                         content=ft.Column(
                             spacing=4,
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                             controls=[
                                 ft.Text(
                                     nombre,
@@ -514,10 +513,10 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                         spacing=10,
                         controls=[
-                            ft.Icon(ft.Icons.CLOUD_OFF_ROUNDED, color="#F87171", size=36),
+                            ft.Icon(ft.Icons.CLOUD_OFF_ROUNDED, color=ACCENT_ERROR_SOFT, size=36),
                             ft.Text(
                                 "Error conectando con AWS S3",
-                                color="#F87171",
+                                color=ACCENT_ERROR_SOFT,
                                 size=14,
                                 weight=ft.FontWeight.W_600,
                             ),
@@ -652,18 +651,9 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
                         ft.Container(
                             width=68, height=68,
                             border_radius=ft.border_radius.all(34),
-                            gradient=ft.LinearGradient(
-                                begin=ft.alignment.top_left,
-                                end=ft.alignment.bottom_right,
-                                colors=["#A78BFA", "#7C3AED"],
-                            ),
+                            bgcolor=ACCENT_PRIMARY,
                             alignment=ft.alignment.center,
                             on_click=toggle_play,
-                            shadow=ft.BoxShadow(
-                                blur_radius=20,
-                                color=ft.Colors.with_opacity(0.4, "#7C3AED"),
-                                offset=ft.Offset(0, 6),
-                            ),
                             content=btn_play_icon,
                         ),
                         ft.IconButton(
@@ -724,12 +714,12 @@ def home_view(page: ft.Page, cognito_id: str = "Unknown-User"):
     main_scaffold = ft.Container(
         content=body,
         expand=True,
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
     )
 
     return ft.View(
         route="/",
         controls=[main_scaffold, nav_bar(page, active="home")],
-        bgcolor="#0F0A1A",
+        bgcolor=BG_PRIMARY,
         padding=0,
     )

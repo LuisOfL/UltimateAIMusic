@@ -1,0 +1,11 @@
+# Entorno y secretos
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Temporales de audio y procesamiento
+backend/separated/
+backend/temp_*

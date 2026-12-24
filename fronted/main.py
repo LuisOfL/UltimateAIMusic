@@ -12,6 +12,7 @@ Gestiona el enrutamiento declarativo entre las vistas de:
 import time
 
 import flet as ft
+from theme import BG_PRIMARY
 from views.add.option_one import option_one_view
 from views.add.option_three import option_three_view
 from views.add.option_two import option_two_view
@@ -24,8 +25,8 @@ from views.options.config import config_view
 
 
 def main(page: ft.Page):
-    page.title = "EduSong — SealMusic AI"
-    page.bgcolor = "#0F0A1A"
+    page.title = "EduSong — SealMusic"
+    page.bgcolor = BG_PRIMARY
 
     def route_change(e):
         page.views.clear()
