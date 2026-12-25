@@ -1,5 +1,5 @@
 -- =============================================================================
--- Esquema DDL: Catálogo Analítico de Canciones (Base de Datos: CancionETL)
+-- DDL Schema: Analytical Song Catalog (Database: CancionETL)
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS cancion (

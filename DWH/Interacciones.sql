@@ -1,5 +1,5 @@
 -- =============================================================================
--- Esquema DDL: Telemetría Transaccional en Tiempo Real (BD: Interacciones)
+-- DDL Schema: Real-Time Transactional Telemetry (DB: Interacciones)
 -- =============================================================================
 
 DROP TABLE IF EXISTS interacciones;

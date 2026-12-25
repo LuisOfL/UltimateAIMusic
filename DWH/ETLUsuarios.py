@@ -1,12 +1,12 @@
 """
-Pipeline ETL de Usuarios (Users OLTP → UsersETL Staging).
+User ETL Pipeline (Users OLTP -> UsersETL Staging).
 
-Realiza:
-1. Extracción desde la tabla transaccional `usuarios` en Amazon RDS.
-2. Limpieza de cadenas, cálculo de edad exacta y segmentación por rango etario.
-3. Estandarización geográfica difusa (Fuzzy Matching con RapidFuzz + pycountry)
-   para países, estados/provincias y continentes.
-4. Carga estructurada en las tablas `ubicacion` y `usuario` de `UsersETL`.
+Performs:
+1. Extraction from the transactional `usuarios` table on Amazon RDS.
+2. String cleaning, exact age calculation, and age-range segmentation.
+3. Fuzzy geographic standardization (Fuzzy Matching with RapidFuzz + pycountry)
+   for countries, states/provinces, and continents.
+4. Structured load into the `ubicacion` and `usuario` tables of `UsersETL`.
 """
 
 import os
@@ -19,7 +19,7 @@ import pycountry_convert
 from rapidfuzz import fuzz, process
 from sqlalchemy import create_engine, text
 
-# ── Configuración de Conexiones ──────────────────────────────────────────────
+# ── Connection Configuration ─────────────────────────────────────────────────
 DB_HOST = os.environ.get("DB_HOST", "seal-users.c180so2u4aci.us-east-2.rds.amazonaws.com")
 DB_PORT = os.environ.get("DB_PORT", "5432")
 DB_USER = os.environ.get("DB_USER", "postgres")
@@ -31,7 +31,7 @@ DESTINO_URI = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/UsersETL"
 engine_origen = create_engine(ORIGEN_URI)
 engine_destino = create_engine(DESTINO_URI)
 
-# ── Catálogos Geográficos para Fuzzy Matching ────────────────────────────────
+# ── Geographic Catalogs for Fuzzy Matching ───────────────────────────────────
 CONTINENT_MAP = {
     "AF": "África",
     "AS": "Asia",
@@ -44,7 +44,7 @@ CONTINENT_MAP = {
 
 
 def normalizar(texto: str) -> str:
-    """Elimina acentos, convierte a minúsculas y limpia espacios laterales."""
+    """Remove accents, convert to lowercase, and strip leading/trailing whitespace."""
     texto = str(texto).strip().lower()
     return "".join(
         c for c in unicodedata.normalize("NFD", texto)
@@ -65,7 +65,7 @@ ESTADOS_NORM = {
 
 
 def corregir_pais(pais: str) -> str:
-    """Corrige variaciones tipográficas en nombres de países usando distancia WRatio."""
+    """Fix typographical variations in country names using WRatio distance."""
     pais_norm = normalizar(pais)
     match = process.extractOne(pais_norm, PAISES_NORM.keys(), scorer=fuzz.WRatio)
     if match and match[1] >= 80:
@@ -74,7 +74,7 @@ def corregir_pais(pais: str) -> str:
 
 
 def corregir_estado(row: pd.Series) -> str:
-    """Normaliza el estado o subdivisión administrativa según el código ISO del país."""
+    """Normalize the state or administrative subdivision according to the country's ISO code."""
     pais_obj = pycountry.countries.get(name=row["country"])
     if not pais_obj:
         return row["state"]
@@ -88,7 +88,7 @@ def corregir_estado(row: pd.Series) -> str:
 
 
 def obtener_continente(pais: str) -> str:
-    """Deduce el continente a partir del nombre del país estandarizado."""
+    """Infer the continent from the standardized country name."""
     if pd.isna(pais) or str(pais).strip() == "":
         return "Desconocido"
     try:
@@ -100,7 +100,7 @@ def obtener_continente(pais: str) -> str:
 
 
 def extraer_usuarios() -> pd.DataFrame:
-    """Extrae los registros crudos desde la tabla transaccional `usuarios`."""
+    """Extract raw records from the transactional `usuarios` table."""
     print("[Fase E] Extrayendo datos desde la base de datos origen (Users)...")
     query = text(
         'SELECT cognito_id, email, username, birthdate, country, state, created_at '
@@ -112,7 +112,7 @@ def extraer_usuarios() -> pd.DataFrame:
 
 
 def transformar_usuarios(df: pd.DataFrame) -> pd.DataFrame:
-    """Limpia cadenas, calcula edad/rango etario y normaliza ubicaciones."""
+    """Clean strings, calculate age/age range, and normalize locations."""
     print("[Fase T] Limpiando campos, calculando edades y normalizando ubicaciones...")
     for col in ["cognito_id", "email", "username", "birthdate", "country", "state"]:
         df[col] = df[col].astype(str).str.lower().str.strip()
@@ -154,7 +154,7 @@ def transformar_usuarios(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def cargar_datos_to_rds(df_origen: pd.DataFrame) -> None:
-    """Inserta las dimensiones de ubicación y el catálogo de usuarios en `UsersETL`."""
+    """Insert location dimensions and the user catalog into `UsersETL`."""
     print("[Fase L] Iniciando carga masiva en AWS RDS (UsersETL)...")
 
     df_ubi = (

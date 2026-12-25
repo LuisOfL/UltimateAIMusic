@@ -1,5 +1,5 @@
 -- =============================================================================
--- Esquema DDL: Catálogo Estandarizado de Usuarios y Ubicación (BD: UsersETL)
+-- DDL Schema: Standardized User and Location Catalog (DB: UsersETL)
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS ubicacion (

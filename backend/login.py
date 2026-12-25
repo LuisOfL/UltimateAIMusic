@@ -1,5 +1,5 @@
 """
-Servicio de autenticación y gestión de usuarios (Amazon Cognito + Amazon RDS PostgreSQL).
+Authentication and user management service (Amazon Cognito + Amazon RDS PostgreSQL).
 """
 
 import base64
@@ -13,14 +13,14 @@ import psycopg2
 
 from config import require_env
 
-# ── Configuración de Amazon Cognito ──────────────────────────────────────────
+# ── Amazon Cognito Configuration ─────────────────────────────────────────────
 AWS_REGION = require_env("AWS_REGION")
 COGNITO_CLIENT = boto3.client("cognito-idp", region_name=AWS_REGION)
 CLIENT_ID = require_env("COGNITO_CLIENT_ID")
 CLIENT_SECRET = os.environ.get("COGNITO_CLIENT_SECRET", "")
 USER_POOL_ID = require_env("COGNITO_USER_POOL_ID")
 
-# ── Configuración de Amazon RDS (PostgreSQL - OLTP Users) ────────────────────
+# ── Amazon RDS Configuration (PostgreSQL - OLTP Users) ───────────────────────
 DB_HOST = require_env("DB_HOST")
 DB_NAME = require_env("DB_USERS_NAME")
 DB_USER = require_env("DB_USER")
@@ -28,7 +28,7 @@ DB_PASS = require_env("DB_PASSWORD")
 
 
 def get_secret_hash(username: str) -> str | None:
-    """Calcula el firma HMAC-SHA256 requerida por clientes de Cognito con Client Secret."""
+    """Computes the HMAC-SHA256 signature required by Cognito clients with a Client Secret."""
     if not CLIENT_SECRET:
         return None
     message = username + CLIENT_ID
@@ -49,11 +49,11 @@ def registrar_usuario(
     state: str,
 ) -> dict:
     """
-    Registra un usuario en Amazon Cognito, confirma su cuenta automáticamente
-    y sincroniza su perfil en la tabla transaccional `usuarios` de Amazon RDS.
+    Registers a user in Amazon Cognito, automatically confirms their account,
+    and synchronizes their profile in the `usuarios` transactional table in Amazon RDS.
     """
     try:
-        # 1. Registro inicial en Cognito
+        # 1. Initial registration in Cognito
         kwargs = {
             "ClientId": CLIENT_ID,
             "Username": email,
@@ -73,13 +73,13 @@ def registrar_usuario(
         sign_up_res = COGNITO_CLIENT.sign_up(**kwargs)
         cognito_id = sign_up_res["UserSub"]
 
-        # 2. Confirmación automática en Cognito
+        # 2. Automatic confirmation in Cognito
         COGNITO_CLIENT.admin_confirm_sign_up(
             UserPoolId=USER_POOL_ID,
             Username=email,
         )
 
-        # 3. Marcar email como verificado en Cognito
+        # 3. Mark email as verified in Cognito
         COGNITO_CLIENT.admin_update_user_attributes(
             UserPoolId=USER_POOL_ID,
             Username=email,
@@ -88,7 +88,7 @@ def registrar_usuario(
 
         print(f"Usuario {email} confirmado en Cognito. Sincronizando perfil en RDS...")
 
-        # 4. Inserción directa en PostgreSQL (OLTP Users) — no bloquea si RDS no está disponible
+        # 4. Direct insertion into PostgreSQL (OLTP Users) — non-blocking if RDS is unavailable
         try:
             conn = psycopg2.connect(
                 host=DB_HOST,
@@ -130,8 +130,8 @@ def registrar_usuario(
 
 def iniciar_sesion(email: str, password: str) -> dict:
     """
-    Autentica un usuario contra Amazon Cognito mediante USER_PASSWORD_AUTH
-    y retorna los tokens junto con su `cognito_id`.
+    Authenticates a user against Amazon Cognito via USER_PASSWORD_AUTH
+    and returns the tokens along with their `cognito_id`.
     """
     try:
         kwargs = {

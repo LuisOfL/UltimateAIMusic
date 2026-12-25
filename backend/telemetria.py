@@ -1,5 +1,5 @@
 """
-Servicio de ingesta de telemetría en tiempo real hacia Amazon RDS PostgreSQL (Interacciones).
+Real-time telemetry ingestion service into Amazon RDS PostgreSQL (Interacciones).
 """
 
 from datetime import datetime
@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from config import require_env
 
-# ── Parámetros de conexión a la base de datos de Interacciones (AWS RDS) ─────
+# ── Connection parameters for the Interactions database (AWS RDS) ────────────
 DB_PARAMS = {
     "host": require_env("DB_HOST"),
     "database": require_env("DB_INTERACCIONES_NAME"),
@@ -22,7 +22,7 @@ DB_PARAMS = {
 
 
 class ContextoDispositivo(BaseModel):
-    """Metadatos del dispositivo desde donde se emite el evento."""
+    """Metadata of the device from which the event is emitted."""
 
     dispositivo: str
     sistema_operativo: str
@@ -31,7 +31,7 @@ class ContextoDispositivo(BaseModel):
 
 
 class PayloadTelemetria(BaseModel):
-    """Esquema del evento de interacción capturado en el cliente."""
+    """Schema of the interaction event captured on the client."""
 
     id_usuario: str
     id_cancion: str
@@ -42,8 +42,8 @@ class PayloadTelemetria(BaseModel):
 
 def procesar_e_insertar_metrica(data: PayloadTelemetria) -> dict:
     """
-    Registra un evento de telemetría (reproducción, like, dislike, descarga)
-    en las tablas transaccionales `fecha`, `dispositivo` e `interacciones`.
+    Records a telemetry event (playback, like, dislike, download)
+    in the transactional tables `fecha`, `dispositivo`, and `interacciones`.
     """
     conn = None
     try:
@@ -53,7 +53,7 @@ def procesar_e_insertar_metrica(data: PayloadTelemetria) -> dict:
         cursor = conn.cursor()
         ahora = datetime.utcnow()
 
-        # 1. Dimensión Temporal (fecha)
+        # 1. Time Dimension (fecha)
         id_fecha = int(ahora.strftime("%Y%m%d%H%M%S"))
         cursor.execute(
             """
@@ -64,7 +64,7 @@ def procesar_e_insertar_metrica(data: PayloadTelemetria) -> dict:
             (id_fecha, ahora.date(), ahora.time(), ahora.day, ahora.month, ahora.year),
         )
 
-        # 2. Dimensión Física (dispositivo)
+        # 2. Physical Dimension (dispositivo)
         id_dispositivo = int(ahora.timestamp() * 1000) & 0x7FFFFFFF
         cursor.execute(
             """
@@ -84,13 +84,13 @@ def procesar_e_insertar_metrica(data: PayloadTelemetria) -> dict:
             ),
         )
 
-        # 3. Mapeo de banderas analíticas
+        # 3. Analytical flags mapping
         tiempo_reproduccion = int(data.segundos_escuchados)
         dio_like = data.tipo_evento == "like"
         dio_dislike = data.tipo_evento == "dislike"
         descargada = data.tipo_evento == "descarga"
 
-        # 4. Inserción en tabla de hechos transaccional (interacciones)
+        # 4. Insertion into transactional fact table (interacciones)
         cursor.execute(
             """
             INSERT INTO interacciones (

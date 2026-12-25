@@ -1,11 +1,11 @@
 """
-Punto de entrada de la API REST del Backend de SealMusic (FastAPI).
+REST API entry point for the SealMusic Backend (FastAPI).
 
-Expone los endpoints principales para:
-- `/register`: Registro de usuarios en Amazon Cognito y RDS PostgreSQL.
-- `/login`: Inicio de sesión y emisión de tokens JWT.
-- `/pipeline`: Generación de canciones educativas a partir de un PDF y un MP3.
-- `/api/v1/telemetria`: Ingesta de eventos de interacción y reproducción en tiempo real.
+Exposes the main endpoints for:
+- `/register`: User registration in Amazon Cognito and RDS PostgreSQL.
+- `/login`: Sign-in and JWT token issuance.
+- `/pipeline`: Educational song generation from a PDF and an MP3.
+- `/api/v1/telemetria`: Real-time playback and interaction event ingestion.
 """
 
 import os
@@ -30,13 +30,13 @@ app = FastAPI(
 
 @app.get("/health")
 async def health():
-    """Estado del servidor backend."""
+    """Backend server health status."""
     return {"status": "ok"}
 
 
 @app.post("/register")
 async def register(user_data: dict):
-    """Registra un nuevo usuario en Cognito y sincroniza su perfil en RDS."""
+    """Registers a new user in Cognito and synchronizes their profile in RDS."""
     return registrar_usuario(
         email=user_data["email"],
         password=user_data["password"],
@@ -49,7 +49,7 @@ async def register(user_data: dict):
 
 @app.post("/login")
 async def login(user_data: dict):
-    """Autentica las credenciales del usuario y retorna los tokens y `cognito_id`."""
+    """Authenticates user credentials and returns tokens and `cognito_id`."""
     return iniciar_sesion(user_data["email"], user_data["password"])
 
 
@@ -60,7 +60,7 @@ async def run_pipeline(
     idioma: str = Form("es"),
     cognito_id: str = Form(...),
 ):
-    """Procesa un documento PDF y una pista MP3 para generar una canción educativa."""
+    """Processes a PDF document and an MP3 track to generate an educational song."""
     temp_pdf = f"temp_{uuid.uuid4()}_{pdf.filename}"
     temp_song = f"temp_{uuid.uuid4()}_{song.filename}"
 
@@ -89,5 +89,5 @@ async def run_pipeline(
 
 @app.post("/api/v1/telemetria")
 async def registrar_telemetria(data: PayloadTelemetria):
-    """Registra eventos de reproducción, likes, dislikes y descargas en RDS."""
+    """Records playback, like, dislike, and download events in RDS."""
     return procesar_e_insertar_metrica(data)

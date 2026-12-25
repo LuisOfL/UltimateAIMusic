@@ -1,5 +1,5 @@
 """
-Orquestador del pipeline de generación de canciones educativas con IA (SealMusic).
+AI educational song generation pipeline orchestrator (SealMusic).
 """
 
 import boto3
@@ -26,33 +26,33 @@ def pipeline(
     cognito_id: str,
 ) -> str:
     """
-    Ejecuta el flujo completo de creación musical:
-    1. Sube el PDF y la canción base a Amazon S3.
-    2. Extrae el contenido textual del PDF.
-    3. Separa la pista vocal e instrumental con Demucs.
-    4. Transcribe la voz original con marcas de tiempo (Whisper).
-    5. Genera la nueva letra educativa con AWS Bedrock y la guarda en S3.
-    6. Sintetiza la canción cantada con ACE-Step 1.5 (modo cover) siguiendo la melodía base.
-    7. Genera una URL prefirmada del MP3 final y registra la canción en el Data Lake.
+    Executes the complete music creation workflow:
+    1. Uploads the PDF and base song to Amazon S3.
+    2. Extracts the text content from the PDF.
+    3. Separates the vocal and instrumental tracks using Demucs.
+    4. Transcribes the original vocals with timestamps (Whisper).
+    5. Generates the new educational lyrics with AWS Bedrock and saves them to S3.
+    6. Synthesizes the sung track with ACE-Step 1.5 (cover mode) following the base melody.
+    7. Generates a presigned URL for the final MP3 and registers the song in the Data Lake.
     """
-    # 1. Subir archivos originales a S3
+    # 1. Upload original files to S3
     rutas_s3 = subir_archivos(pdf_local, song_local, bucket=bucket_name)
     pdf_s3_path = rutas_s3[0]
     song_name = extraer_nombre(song_local)
 
-    # 2. Extraer texto del PDF
+    # 2. Extract text from PDF
     texto = extraer_texto_pdf_s3(bucket_name, pdf_s3_path)
 
-    # 3. Separación de audio (voz e instrumental)
+    # 3. Audio separation (vocals and instrumental)
     separar_y_subir_audio(song_local, bucket_name)
 
-    # 4. Transcripción con marcas de tiempo
+    # 4. Transcription with timestamps
     datos_transcripcion = transcribir_audio_s3(
         bucket_name,
         f"results/{song_name}/vocals.mp3",
     )
 
-    # 5. Generar letra educativa con IA (AWS Bedrock)
+    # 5. Generate educational lyrics with AI (AWS Bedrock)
     resultado = llamar_qwen(
         texto_pdf=texto,
         letra_original=datos_transcripcion["texto_completo"],
@@ -60,7 +60,7 @@ def pipeline(
         idioma=idioma,
     )
 
-    # Guardar letra (.txt) directamente en S3 desde memoria
+    # Save lyrics (.txt) directly to S3 from memory
     s3_client = boto3.client("s3")
     letra_txt_key = f"letras/{song_name}_letra.txt"
     s3_client.put_object(
@@ -70,7 +70,7 @@ def pipeline(
         ContentType="text/plain; charset=utf-8",
     )
 
-    # 6. Sintetizar canción cantada con ACE-Step 1.5 (.mp3)
+    # 6. Synthesize sung track with ACE-Step 1.5 (.mp3)
     output_key_final = f"outputs/{song_name}.mp3"
     generar_y_mezclar_tts_s3(
         resultado=resultado,
@@ -83,10 +83,10 @@ def pipeline(
         src_audio_key=rutas_s3[1],
     )
 
-    # 7. Generar URL prefirmada del resultado
+    # 7. Generate presigned URL for the result
     url = genera_url(bucket_name, output_key_final)
 
-    # 8. Registrar metadatos en el catálogo CSV del Data Lake en S3
+    # 8. Register metadata in the Data Lake CSV catalog on S3
     registro_a_subir = [output_key_final, letra_txt_key, cognito_id]
     agregar_registro_csv_s3(bucket_name, CSV_CONTROL_S3_KEY, registro_a_subir)
 

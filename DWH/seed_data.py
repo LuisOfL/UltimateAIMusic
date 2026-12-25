@@ -1,11 +1,11 @@
 """
-Generador masivo de datos sintéticos para pruebas de rendimiento en AWS RDS.
+Massive synthetic data generator for performance testing on AWS RDS.
 
-Puebla de forma coordinada:
-1. `UsersETL`: Ubicaciones geográficas y 100,000 usuarios sintéticos (`Faker`).
-2. `CancionETL`: 50,000 canciones asociadas a los autores creados.
-3. `Interacciones`: Catálogo de fechas (2022–2025), dispositivos y 6,000,000+ de
-   eventos de interacción mediante inserción nativa `COPY` en memoria.
+Coordinated population of:
+1. `UsersETL`: Geographic locations and 100,000 synthetic users (`Faker`).
+2. `CancionETL`: 50,000 songs associated with the created authors.
+3. `Interacciones`: Date catalog (2022-2025), devices, and 6,000,000+
+   interaction events via native in-memory `COPY` insertion.
 """
 
 from datetime import date, timedelta
@@ -21,7 +21,7 @@ import pandas as pd
 import psycopg2
 from sqlalchemy import create_engine, text
 
-# ── Configuración de Conexiones ──────────────────────────────────────────────
+# ── Connection Configuration ─────────────────────────────────────────────────
 DB_HOST = os.environ.get("DB_HOST", "seal-users.c180so2u4aci.us-east-2.rds.amazonaws.com")
 DB_PORT = os.environ.get("DB_PORT", "5432")
 DB_USER = os.environ.get("DB_USER", "postgres")
@@ -40,7 +40,7 @@ rng = np.random.default_rng(42)
 
 
 def bulk_insert(df: pd.DataFrame, tabla: str, uri: str, columns: list[str] | None = None) -> None:
-    """Inserta un DataFrame de forma ultra-rápida utilizando el protocolo `COPY` de PostgreSQL."""
+    """Insert a DataFrame ultra-fast using the PostgreSQL `COPY` protocol."""
     cols = columns or list(df.columns)
     buf = io.StringIO()
     df[cols].to_csv(buf, index=False, header=False, sep="\t", na_rep="\\N")
@@ -60,7 +60,7 @@ def bulk_insert(df: pd.DataFrame, tabla: str, uri: str, columns: list[str] | Non
         conn.close()
 
 
-# ── Catálogos Compartidos ────────────────────────────────────────────────────
+# ── Shared Catalogs ──────────────────────────────────────────────────────────
 CONTINENTES = {
     "América del Norte": ["Mexico", "United States", "Canada"],
     "América del Sur": ["Brazil", "Argentina", "Colombia", "Chile", "Peru"],
@@ -147,7 +147,7 @@ def _clasificar_rango_edad(edad: int) -> str:
 
 
 def seed_usuarios(n_usuarios: int = 100_000) -> None:
-    """Genera e inserta ubicaciones y usuarios sintéticos en `UsersETL`."""
+    """Generate and insert synthetic locations and users into `UsersETL`."""
     print(f"\n[1/4] Generando {n_usuarios:,} usuarios + ubicaciones en UsersETL...")
     t0 = time.time()
 
@@ -207,7 +207,7 @@ def seed_usuarios(n_usuarios: int = 100_000) -> None:
 
 
 def seed_canciones(n_canciones: int = 50_000, ids_autores=None) -> None:
-    """Genera e inserta canciones sintéticas en `CancionETL`."""
+    """Generate and insert synthetic songs into `CancionETL`."""
     print(f"\n[2/4] Generando {n_canciones:,} canciones en CancionETL...")
     t0 = time.time()
 
@@ -244,7 +244,7 @@ def seed_canciones(n_canciones: int = 50_000, ids_autores=None) -> None:
 
 
 def seed_fecha_dispositivo():
-    """Genera los catálogos de fechas y dispositivos en `Interacciones`."""
+    """Generate the date and device catalogs in `Interacciones`."""
     print("\n[3/4] Generando fechas y dispositivos en Interacciones...")
 
     with engine_int.begin() as conn:
@@ -291,7 +291,7 @@ def seed_interacciones(
     ids_fechas=None,
     ids_dispositivos=None,
 ) -> None:
-    """Genera e inserta millones de interacciones sintéticas por bloques en `Interacciones`."""
+    """Generate and insert millions of synthetic interactions in batches into `Interacciones`."""
     print(f"\n[4/4] Generando {n_total:,} interacciones...")
     t0 = time.time()
     bloque = 500_000

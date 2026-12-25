@@ -1,7 +1,7 @@
 """
-Inicializador del esquema de telemetría transaccional en AWS RDS PostgreSQL (`Interacciones`).
+Transactional telemetry schema initializer in AWS RDS PostgreSQL (`Interacciones`).
 
-Ejecutar una sola vez para crear las tablas `fecha`, `dispositivo` e `interacciones`.
+Run once to create the `fecha`, `dispositivo`, and `interacciones` tables.
 """
 
 import os
@@ -57,7 +57,7 @@ CREATE TABLE interacciones (
 
 
 def crear_tablas() -> None:
-    """Conecta a AWS RDS y ejecuta el DDL de inicialización de `Interacciones`."""
+    """Connect to AWS RDS and execute the initialization DDL for `Interacciones`."""
     conn = None
     try:
         print("Conectando a RDS...")

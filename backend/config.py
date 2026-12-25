@@ -1,10 +1,10 @@
 """
-Cargador centralizado de configuración para el backend de SealMusic.
+Centralized configuration loader for the SealMusic backend.
 
-Prioridad de carga:
-1. Variables de entorno del sistema / contenedor.
-2. Archivo local `backend/.env` (si existe).
-3. AWS Secrets Manager (`AWS_SECRET_NAME`, por defecto `sealmusic/backend/env` en `us-east-2`).
+Loading priority:
+1. System / container environment variables.
+2. Local `backend/.env` file (if it exists).
+3. AWS Secrets Manager (`AWS_SECRET_NAME`, defaulting to `sealmusic/backend/env` in `us-east-2`).
 """
 
 import json
@@ -17,7 +17,7 @@ _LOADED = False
 
 
 def _load_dotenv_file(env_path: Path) -> None:
-    """Carga pares KEY=VALUE desde un archivo .env sin sobrescribir variables ya definidas."""
+    """Loads KEY=VALUE pairs from a .env file without overwriting already defined variables."""
     if not env_path.exists():
         return
     for raw_line in env_path.read_text(encoding="utf-8").splitlines():
@@ -29,7 +29,7 @@ def _load_dotenv_file(env_path: Path) -> None:
 
 
 def _load_aws_secrets_manager() -> None:
-    """Carga variables desde AWS Secrets Manager si AWS_SECRET_NAME está configurado."""
+    """Loads variables from AWS Secrets Manager if AWS_SECRET_NAME is configured."""
     secret_name = os.environ.get("AWS_SECRET_NAME", "sealmusic/backend/env")
     region = os.environ.get("AWS_REGION", "us-east-2")
     if not secret_name:
@@ -50,7 +50,7 @@ def _load_aws_secrets_manager() -> None:
 
 
 def load_config() -> None:
-    """Inicializa las variables de entorno una sola vez."""
+    """Initializes environment variables once."""
     global _LOADED
     if _LOADED:
         return
@@ -60,7 +60,7 @@ def load_config() -> None:
 
 
 def require_env(name: str) -> str:
-    """Obtiene una variable de entorno obligatoria o lanza RuntimeError si falta."""
+    """Retrieves a required environment variable or raises RuntimeError if missing."""
     load_config()
     value = os.environ.get(name)
     if value is None or value == "":

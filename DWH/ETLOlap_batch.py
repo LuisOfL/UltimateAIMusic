@@ -1,10 +1,10 @@
 """
-ETL DSS — VERSIÓN ULTRA-OPTIMIZADA v5.2 (CORREGIDA)
-==================================================
+ETL DSS — ULTRA-OPTIMIZED VERSION v5.2 (FIXED)
+==============================================
 Fix v5.2:
-  - Se corrigió el FATAL CRASH en hechos_adquisicion sustituyendo el ID hardcodeado (1)
-    por un mapeo dinámico usando la columna `created_at::DATE` de la tabla origen `usuario`
-    hacia su respectivo `id_fecha_hora` en `dim_fecha_hora`.
+  - Fixed the FATAL CRASH in hechos_adquisicion by replacing the hardcoded ID (1)
+    with a dynamic mapping using the `created_at::DATE` column from the source `usuario`
+    table to its corresponding `id_fecha_hora` in `dim_fecha_hora`.
 """
 
 import io
@@ -162,7 +162,7 @@ def cargar_dimensiones():
     conn_can = dblink_conn("CancionETL")
     conn_int = dblink_conn("Interacciones")
 
-    # ── FASE 1: Todo lo que NO depende de dim_usuario (+ dim_usuario misma) ──
+    # ── PHASE 1: Everything NOT dependent on dim_usuario (+ dim_usuario itself) ──
     print("   Fase 1: dim_ubicacion, dim_dispositivo, dim_usuario, dim_fecha_hora (paralelo)...")
     tareas_fase1 = [
         (URI_OLAP, f"""
@@ -758,7 +758,7 @@ def cargar_hechos_simulaciones(meses_proyeccion: int = 3):
 
 
 # ─────────────────────────────────────────────────────────────────
-# PASO 7: ANALYZE
+# STEP 7: ANALYZE
 # ─────────────────────────────────────────────────────────────────
 def analizar_tablas():
     print("\n[7] ANALYZE en tablas de hechos (en paralelo)...")

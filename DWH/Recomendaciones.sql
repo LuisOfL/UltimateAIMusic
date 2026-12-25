@@ -1,5 +1,5 @@
 -- =============================================================================
--- Esquema DDL: Modelo de Grafos para el Motor de Recomendaciones
+-- DDL Schema: Graph Model for the Recommendation Engine
 -- =============================================================================
 
 CREATE TABLE Nodos (

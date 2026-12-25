@@ -1,8 +1,8 @@
 -- =============================================================================
--- Vistas Materializadas (Data Marts) sobre el Cubo OLAP (BD: OLAP_Operations)
+-- Materialized Views (Data Marts) on the OLAP Cube (DB: OLAP_Operations)
 -- =============================================================================
 
--- 1. Data Mart: Rendimiento de Contenido Musical
+-- 1. Data Mart: Music Content Performance
 CREATE MATERIALIZED VIEW dm_rendimiento_contenido AS
 SELECT
     f.anio,
@@ -32,7 +32,7 @@ CREATE UNIQUE INDEX idx_dm_contenido
     ON dm_rendimiento_contenido (anio, mes, id_cancion, pais);
 
 
--- 2. Data Mart: Adquisición y Demografía de Usuarios
+-- 2. Data Mart: User Acquisition and Demographics
 CREATE MATERIALIZED VIEW dm_adquisicion_usuarios AS
 SELECT
     f.anio,
@@ -61,7 +61,7 @@ CREATE UNIQUE INDEX idx_dm_adquisicion
     ON dm_adquisicion_usuarios (anio, mes, pais, tipo_membresia, rango_edad, tipo_dispositivo);
 
 
--- 3. Data Mart: Simulaciones Estratégicas (DSS)
+-- 3. Data Mart: Strategic Simulations (DSS)
 CREATE MATERIALIZED VIEW dm_simulaciones_estrategicas AS
 SELECT
     e.nombre_escenario,

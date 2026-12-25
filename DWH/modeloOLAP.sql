@@ -1,8 +1,8 @@
 -- =============================================================================
--- Esquema DDL: Modelo Constelación de Hechos OLAP (BD: OLAP_Operations)
+-- DDL Schema: OLAP Fact Constellation Model (DB: OLAP_Operations)
 -- =============================================================================
 
--- ── 1. TABLAS DE DIMENSIONES ─────────────────────────────────────────────────
+-- ── 1. DIMENSION TABLES ──────────────────────────────────────────────────────
 
 CREATE TABLE dim_ubicacion (
     id_ubicacion SERIAL,
@@ -68,7 +68,7 @@ CREATE TABLE dim_escenario (
     fecha_creacion   TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 );
 
--- ── 2. TABLAS DE HECHOS ──────────────────────────────────────────────────────
+-- ── 2. FACT TABLES ───────────────────────────────────────────────────────────
 
 CREATE TABLE hechos_interacciones (
     id_interaccion      SERIAL,
@@ -139,7 +139,7 @@ CREATE TABLE hechos_data_quality (
     CONSTRAINT fk_dq_fecha FOREIGN KEY (id_fecha_hora) REFERENCES dim_fecha_hora (id_fecha_hora)
 );
 
--- ── 3. ÍNDICES ANALÍTICOS ────────────────────────────────────────────────────
+-- ── 3. ANALYTICAL INDEXES ────────────────────────────────────────────────────
 
 CREATE INDEX idx_dq_fecha                ON hechos_data_quality  (id_fecha_hora);
 CREATE INDEX idx_hechos_inter_usuario    ON hechos_interacciones (id_usuario);

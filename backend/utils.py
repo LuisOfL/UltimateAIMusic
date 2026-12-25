@@ -1,14 +1,13 @@
 """
-Utilidades del pipeline de generación musical con IA (SealMusic).
+Utilities for the AI music generation pipeline (SealMusic).
 
-Contiene funciones auxiliares para:
-- Extracción de texto desde archivos PDF almacenados en Amazon S3 (pdfplumber).
-- Separación de pistas vocales e instrumentales con Demucs y conversión con FFmpeg.
-- Transcripción de audio con marcas de tiempo mediante OpenAI Whisper.
-- Generación de letras educativas con AWS Bedrock (Converse API - Gemma 3).
-- Clonación de voz multilingüe (Coqui TTS XTTS v2) y mezcla de audio (pydub).
-+ Síntesis de canto musical con IA (ACE-Step 1.5) en modo cover/remix (API local o in-process).
-- Gestión de archivos, URLs prefirmadas y registros en el Data Lake (Amazon S3).
+Contains helper functions for:
+- Text extraction from PDF files stored in Amazon S3 (pdfplumber).
+- Separation of vocal and instrumental tracks with Demucs and conversion with FFmpeg.
+- Audio transcription with timestamps using OpenAI Whisper.
+- Educational lyrics generation with AWS Bedrock (Converse API - Gemma 3).
+- AI singing synthesis (ACE-Step 1.5) in cover mode + mixing over original instrumental (pydub).
+- File management, presigned URLs, and Data Lake record registration (Amazon S3).
 """
 
 import csv
@@ -34,32 +33,25 @@ import whisper
 
 from config import require_env
 
-# ── Configuración de AWS y Modelos (desde .env / AWS Secrets Manager) ────────
+# ── AWS and Model Configuration (from .env / AWS Secrets Manager) ────────────
 DEFAULT_S3_BUCKET = require_env("S3_BUCKET_NAME")
 DEFAULT_S3_REGION = require_env("AWS_REGION")
 BEDROCK_REGION = require_env("BEDROCK_REGION")
 BEDROCK_MODEL_ID = require_env("BEDROCK_MODEL_ID")
 
-# Configuración de ACE-Step 1.5 (optimizado para RTX 4050 6 GB VRAM)
+# ACE-Step 1.5 configuration (optimized for RTX 4050 6 GB VRAM)
 ACESTEP_API_URL = os.environ.get("ACESTEP_API_URL", "http://127.0.0.1:8001").rstrip("/")
-ACESTEP_PROJECT_ROOT = os.environ.get("ACESTEP_PROJECT_ROOT", "")
-ACESTEP_MODEL_CONFIG = os.environ.get("ACESTEP_MODEL_CONFIG", "acestep-v15-turbo")
 ACESTEP_COVER_STRENGTH = float(os.environ.get("ACESTEP_COVER_STRENGTH", "0.75"))
 ACESTEP_INFER_STEPS = int(os.environ.get("ACESTEP_INFER_STEPS", "8"))
-ACESTEP_DEFAULT_CAPTION = os.environ.get(
-    "ACESTEP_DEFAULT_CAPTION",
-    "catchy melodic pop song, clear expressive singing vocals, studio production",
-)
 
-# Caché en memoria de modelos para no recargarlos en cada petición
+# In-memory model cache to avoid reloading models on every request
 _WHISPER_MODELS: dict[str, object] = {}
-_ACESTEP_HANDLER = None
 _ACESTEP_PROCESS: subprocess.Popen | None = None
 _THREADS_CONFIGURED = False
 
 
 def _configure_cpu_threads() -> None:
-    """Configura los hilos de PyTorch para aprovechar múltiples núcleos en CPU."""
+    """Configures PyTorch threads to utilize multiple CPU cores."""
     global _THREADS_CONFIGURED
     if not _THREADS_CONFIGURED and not torch.cuda.is_available():
         torch.set_num_threads(min(8, os.cpu_count() or 4))
@@ -67,34 +59,15 @@ def _configure_cpu_threads() -> None:
 
 
 def _get_whisper_model(model_name: str):
-    """Retorna el modelo Whisper cacheado en memoria."""
+    """Returns the Whisper model cached in memory."""
     _configure_cpu_threads()
     if model_name not in _WHISPER_MODELS:
         _WHISPER_MODELS[model_name] = whisper.load_model(model_name)
     return _WHISPER_MODELS[model_name]
 
 
-def _get_acestep_handler():
-    """Inicializa y cachea AceStepHandler in-process si el paquete `acestep` está instalado."""
-    global _ACESTEP_HANDLER
-    if _ACESTEP_HANDLER is None:
-        from acestep.handler import AceStepHandler
-
-        handler = AceStepHandler()
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        project_root = ACESTEP_PROJECT_ROOT or os.getcwd()
-        handler.initialize_service(
-            project_root=project_root,
-            config_path=ACESTEP_MODEL_CONFIG,
-            device=device,
-            offload_to_cpu=True,
-        )
-        _ACESTEP_HANDLER = handler
-    return _ACESTEP_HANDLER
-
-
 def extraer_nombre(path: str) -> str:
-    """Extrae el nombre base de un archivo sin su extensión ni el prefijo temporal UUID."""
+    """Extracts the base filename without its extension or temporary UUID prefix."""
     base = os.path.splitext(os.path.basename(path))[0]
     return re.sub(
         r"^temp_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_",
@@ -106,14 +79,14 @@ def extraer_nombre(path: str) -> str:
 
 def extraer_texto_pdf_s3(bucket: str, key: str) -> str:
     """
-    Descarga un archivo PDF desde Amazon S3 y extrae el texto de todas sus páginas.
+    Downloads a PDF file from Amazon S3 and extracts text from all its pages.
 
     Args:
-        bucket: Nombre del bucket en S3.
-        key: Ruta (key) del archivo PDF dentro del bucket.
+        bucket: S3 bucket name.
+        key: Path (key) of the PDF file inside the bucket.
 
     Returns:
-        Texto completo concatenado de todas las páginas del PDF.
+        Full concatenated text from all pages of the PDF.
     """
     s3 = boto3.client("s3")
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -130,7 +103,7 @@ def extraer_texto_pdf_s3(bucket: str, key: str) -> str:
 
 
 def _s3_key_exists(s3_client, bucket: str, key: str) -> bool:
-    """Verifica si un objeto ya existe en S3 para evitar reprocesamiento."""
+    """Checks whether an object already exists in S3 to avoid reprocessing."""
     try:
         s3_client.head_object(Bucket=bucket, Key=key)
         return True
@@ -140,9 +113,9 @@ def _s3_key_exists(s3_client, bucket: str, key: str) -> bool:
 
 def separar_y_subir_audio(archivo: str, bucket: str, output_prefix: str = "results") -> None:
     """
-    Separa una canción en pista vocal e instrumental usando Demucs (`--two-stems=vocals`),
-    convierte las salidas WAV a MP3 con FFmpeg y las sube a Amazon S3.
-    Si ambas pistas ya existen en S3, omite la separación para ahorrar tiempo.
+    Separates a song into vocal and instrumental tracks using Demucs (`--two-stems=vocals`),
+    converts WAV outputs to MP3 with FFmpeg, and uploads them to Amazon S3.
+    If both tracks already exist in S3, skips separation to save time.
     """
     s3 = boto3.client("s3")
     try:
@@ -182,7 +155,7 @@ def _agrupar_segmentos(
     max_gap_s: float = 1.2,
     max_dur_s: float = 12.0,
 ) -> list:
-    """Agrupa segmentos cortos consecutivos de Whisper para reducir llamadas a XTTS."""
+    """Groups short consecutive Whisper segments into cohesive lyric lines."""
     if not segmentos:
         return []
     agrupados = [dict(segmentos[0])]
@@ -205,16 +178,16 @@ def transcribir_audio_s3(
     language: str | None = None,
 ) -> dict:
     """
-    Descarga una pista de audio desde S3 y la transcribe con OpenAI Whisper.
+    Downloads an audio track from S3 and transcribes it with OpenAI Whisper.
 
     Args:
-        bucket_name: Nombre del bucket en S3.
-        s3_key: Ruta del archivo de audio en S3.
-        model_name: Tamaño del modelo Whisper ('tiny', 'base', 'small', 'medium', 'large').
-        language: Código ISO del idioma de transcripción (None para autodetección).
+        bucket_name: S3 bucket name.
+        s3_key: Audio file path in S3.
+        model_name: Whisper model size ('tiny', 'base', 'small', 'medium', 'large').
+        language: ISO language code for transcription (None for auto-detection).
 
     Returns:
-        Diccionario con 'texto_completo' y la lista de 'segmentos' con marcas de tiempo.
+        Dictionary with 'texto_completo' and the list of 'segmentos' with timestamps.
     """
     s3 = boto3.client("s3")
     obj = s3.get_object(Bucket=bucket_name, Key=s3_key)
@@ -245,17 +218,17 @@ def transcribir_audio_s3(
 
 def llamar_qwen(texto_pdf: str, letra_original: str, num_lines: int, idioma: str) -> str:
     """
-    Invoca AWS Bedrock (Converse API) para generar una letra educativa basada
-    estrictamente en los conceptos del PDF y ajustada a la métrica de la canción base.
+    Invokes AWS Bedrock (Converse API) to generate educational lyrics based
+    strictly on concepts from the PDF and matched to the base song's meter.
 
     Args:
-        texto_pdf: Contenido teórico extraído del PDF.
-        letra_original: Transcripción de la canción de referencia.
-        num_lines: Número exacto de líneas (segmentos) a generar.
-        idioma: Idioma objetivo de la letra generada.
+        texto_pdf: Theoretical content extracted from the PDF.
+        letra_original: Transcription of the reference song.
+        num_lines: Exact number of lines (segments) to generate.
+        idioma: Target language for the generated lyrics.
 
     Returns:
-        Letra educativa generada línea por línea.
+        Generated educational lyrics line by line.
     """
     client = boto3.client("bedrock-runtime", region_name=BEDROCK_REGION)
 
@@ -300,7 +273,7 @@ RESULTADO (CANCIÓN TÉCNICA):
 
 
 def _limpiar_lineas_letra(resultado: str) -> list[str]:
-    """Filtra encabezados de sección como (Verso 1) o [Coro] y numeraciones."""
+    """Filters section headers such as (Verso 1) or [Coro] and numbering."""
     patron_encabezado = re.compile(
         r"^\s*[\(\[\*#]*\s*(verso|coro|estrofa|puente|intro|outro|pre-?coro|chorus|verse|bridge|refr[aá]n)\b[^a-zA-Z0-9]*\d*[\)\]\*#:]*\s*$",
         flags=re.IGNORECASE,
@@ -317,7 +290,7 @@ def _limpiar_lineas_letra(resultado: str) -> list[str]:
 
 
 def _formatear_letra_acestep(resultado: str, perfil_vocal: str = "male") -> str:
-    """Limpia la letra y la estructura en bloques [Verse]/[Chorus] para ACE-Step 1.5."""
+    """Cleans the lyrics and formats them into [Verse]/[Chorus] blocks for ACE-Step 1.5."""
     lineas = _limpiar_lineas_letra(resultado)
     if not lineas:
         return resultado.strip()
@@ -339,11 +312,11 @@ def _formatear_letra_acestep(resultado: str, perfil_vocal: str = "male") -> str:
 
 def _detectar_perfil_vocal(voice_path: str, tmpdir: str) -> tuple[str, str]:
     """
-    Analiza el pitch (F0) con corrección de octava de la pista vocal original (`vocals.mp3`)
-    para determinar si canta un hombre, una mujer o ambos (dúo intercalado).
+    Analyzes pitch (F0) with octave correction of the original vocal track (`vocals.mp3`)
+    to determine whether the singer is male, female, or both (alternating duet).
 
     Returns:
-        Tupla (perfil, descripcion_caption) donde perfil es 'male', 'female' o 'duet'.
+        Tuple (perfil, descripcion_caption) where perfil is 'male', 'female', or 'duet'.
     """
     male_desc = "male lead vocals, male singer, masculine voice, no female vocals"
     female_desc = "female lead vocals, female singer, feminine voice, no male vocals"
@@ -385,7 +358,7 @@ def _detectar_perfil_vocal(voice_path: str, tmpdir: str) -> tuple[str, str]:
         if len(valid_idx) < 20:
             return "male", male_desc
 
-        # Corrección de octava para evitar que un tenor masculino se detecte al doble (ej. 200Hz en vez de 100Hz)
+        # Octave correction to avoid detecting a male tenor at double frequency (e.g., 200Hz instead of 100Hz)
         step = max(1, len(valid_idx) // 1500)
         hann = np.hanning(win)
         f0_corr = []
@@ -429,7 +402,7 @@ def _detectar_perfil_vocal(voice_path: str, tmpdir: str) -> tuple[str, str]:
 
 
 def _normalizar_idioma_acestep(language: str) -> str:
-    """Normaliza códigos de idioma (ej. 'es-MX' -> 'es') para ACE-Step 1.5."""
+    """Normalizes language codes (e.g., 'es-MX' -> 'es') for ACE-Step 1.5."""
     if not language:
         return "es"
     code = language.strip().lower().split("-")[0].split("_")[0]
@@ -438,7 +411,7 @@ def _normalizar_idioma_acestep(language: str) -> str:
 
 
 def _extraer_ruta_o_url_audio(task_info: dict) -> str | None:
-    """Extrae la ruta/URL del primer audio generado en /query_result de ACE-Step 1.5."""
+    """Extracts the path/URL of the first generated audio from ACE-Step 1.5 /query_result."""
     result = task_info.get("result")
     if isinstance(result, str):
         try:
@@ -474,7 +447,7 @@ def _generar_canto_acestep_api(
     ref_audio_path: str | None = None,
     timeout_s: int = 1200,
 ) -> str:
-    """Envía un trabajo 'cover' al servidor REST de ACE-Step 1.5 y descarga el MP3 cantado."""
+    """Submits a 'cover' job to the ACE-Step 1.5 REST server and downloads the sung MP3."""
     release_url = f"{ACESTEP_API_URL}/release_task"
     data = {
         "task_type": "cover",
@@ -564,7 +537,7 @@ def _generar_canto_acestep_api(
 
 
 def _acestep_api_disponible() -> bool:
-    """Comprueba si el worker interno de ACE-Step 1.5 ya está escuchando."""
+    """Checks if the internal ACE-Step 1.5 worker is already listening."""
     try:
         resp = requests.get(f"{ACESTEP_API_URL}/docs", timeout=2)
         return resp.status_code < 500
@@ -573,7 +546,7 @@ def _acestep_api_disponible() -> bool:
 
 
 def _asegurar_acestep_worker() -> None:
-    """Arranca automáticamente el worker de ACE-Step 1.5 si no está activo."""
+    """Automatically starts the ACE-Step 1.5 worker if it is not running."""
     global _ACESTEP_PROCESS
     if _acestep_api_disponible():
         return
@@ -600,7 +573,7 @@ def _asegurar_acestep_worker() -> None:
 
 
 def _cargar_audio(path: str, tmpdir: str, tag: str) -> AudioSegment:
-    """Carga cualquier audio usando ffmpeg -> WAV para no depender de ffprobe en Windows."""
+    """Loads any audio using ffmpeg -> WAV to avoid depending on ffprobe on Windows."""
     if path.lower().endswith(".wav"):
         return AudioSegment.from_wav(path)
     wav_path = os.path.join(tmpdir, f"{tag}.wav")
@@ -613,39 +586,8 @@ def _cargar_audio(path: str, tmpdir: str, tag: str) -> AudioSegment:
     return AudioSegment.from_wav(wav_path)
 
 
-def _generar_canto_acestep_local(
-    src_audio_path: str,
-    lyrics: str,
-    language: str,
-    duration_s: float,
-    caption: str,
-    tmpdir: str,
-    ref_audio_path: str | None = None,
-) -> str:
-    """Ejecuta ACE-Step 1.5 in-process si `acestep` está instalado en el mismo entorno Python."""
-    from acestep.inference import GenerationConfig, GenerationParams, generate_music
-
-    handler = _get_acestep_handler()
-    params = GenerationParams(
-        task_type="cover",
-        src_audio=src_audio_path,
-        reference_audio=ref_audio_path,
-        caption=caption,
-        lyrics=lyrics,
-        vocal_language=language,
-        audio_cover_strength=ACESTEP_COVER_STRENGTH,
-        duration=round(max(15.0, min(duration_s, 300.0)), 2),
-        inference_steps=ACESTEP_INFER_STEPS,
-    )
-    config = GenerationConfig(batch_size=1, audio_format="mp3")
-    result = generate_music(handler, None, params, config, save_dir=tmpdir)
-    if not getattr(result, "success", False) or not getattr(result, "audios", None):
-        raise RuntimeError(f"Error en ACE-Step local: {getattr(result, 'error', 'desconocido')}")
-    return result.audios[0]["path"]
-
-
 def _extraer_solo_voz_acestep(sung_path: str, tmpdir: str) -> str | None:
-    """Usa Demucs para aislar únicamente la voz cantada generada por ACE-Step 1.5."""
+    """Uses Demucs to isolate only the sung vocals generated by ACE-Step 1.5."""
     demucs_out = os.path.join(tmpdir, "demucs_sung")
     jobs = str(min(4, os.cpu_count() or 2))
     try:
@@ -675,9 +617,9 @@ def generar_y_mezclar_tts_s3(
     src_audio_key: str | None = None,
 ) -> str:
     """
-    Genera la voz cantada con ACE-Step 1.5 en modo 'cover' siguiendo la canción base,
-    extrae únicamente esa voz cantada con Demucs y la mezcla sobre la pista
-    instrumental original (`no_vocals.mp3`) para conservar el fondo exacto.
+    Generates sung vocals with ACE-Step 1.5 in 'cover' mode following the base song,
+    extracts only those sung vocals with Demucs, and mixes them over the original
+    instrumental track (`no_vocals.mp3`) to preserve the exact backing track.
     """
     s3 = boto3.client("s3")
     vocal_lang = _normalizar_idioma_acestep(language)
@@ -721,9 +663,9 @@ def generar_y_mezclar_tts_s3(
 
         raw_sung_path = os.path.join(tmpdir, "acestep_sung.mp3")
 
+        _asegurar_acestep_worker()
+        print(f"[ACE-Step 1.5] Generando canción cantada ({ACESTEP_API_URL})...", flush=True)
         try:
-            _asegurar_acestep_worker()
-            print(f"[ACE-Step 1.5] Generando canción cantada ({ACESTEP_API_URL})...", flush=True)
             sung_path = _generar_canto_acestep_api(
                 src_audio_path=local_src,
                 lyrics=lyrics,
@@ -734,27 +676,10 @@ def generar_y_mezclar_tts_s3(
                 ref_audio_path=ref_voice_arg,
             )
         except requests.exceptions.ConnectionError as api_err:
-            print(
-                f"[ACE-Step 1.5] API en {ACESTEP_API_URL} no disponible ({api_err}). "
-                "Intentando ejecución local in-process...",
-                flush=True,
-            )
-            try:
-                sung_path = _generar_canto_acestep_local(
-                    src_audio_path=local_src,
-                    lyrics=lyrics,
-                    language=vocal_lang,
-                    duration_s=duration_s,
-                    caption=caption,
-                    tmpdir=tmpdir,
-                    ref_audio_path=ref_voice_arg,
-                )
-            except ImportError as imp_err:
-                raise RuntimeError(
-                    "No se pudo conectar con ACE-Step 1.5 API ni importar `acestep` localmente. "
-                    "Inicia el servidor ACE-Step 1.5 para RTX 4050 con `backend/start_acestep_4050.ps1` "
-                    f"o configura ACESTEP_API_URL (actual: {ACESTEP_API_URL})."
-                ) from imp_err
+            raise RuntimeError(
+                f"No se pudo conectar con ACE-Step 1.5 API en {ACESTEP_API_URL}. "
+                "Inicia el servidor con `backend/start_acestep_4050.ps1`."
+            ) from api_err
 
         sung_vocals_path = _extraer_solo_voz_acestep(sung_path, tmpdir)
         if sung_vocals_path:
@@ -778,7 +703,7 @@ def generar_y_mezclar_tts_s3(
 
 
 def subir_archivos(path_pdf: str, path_song: str, bucket: str = DEFAULT_S3_BUCKET) -> list[str]:
-    """Sube el archivo PDF y la canción de referencia a las carpetas de entrada en S3."""
+    """Uploads the PDF file and reference song to the S3 input folders."""
     pdf_name = os.path.basename(path_pdf)
     song_name = os.path.basename(path_song)
 
@@ -793,7 +718,7 @@ def subir_archivos(path_pdf: str, path_song: str, bucket: str = DEFAULT_S3_BUCKE
 
 
 def genera_url(bucket: str, key: str, expires_in: int = 3600) -> str:
-    """Genera una URL prefirmada (SigV4) de S3 para descargar o reproducir el resultado."""
+    """Generates an S3 presigned URL (SigV4) to download or play the result."""
     s3 = boto3.client(
         "s3",
         region_name=DEFAULT_S3_REGION,
@@ -808,8 +733,8 @@ def genera_url(bucket: str, key: str, expires_in: int = 3600) -> str:
 
 def agregar_registro_csv_s3(bucket_name: str, csv_key: str, nuevo_registro: list) -> None:
     """
-    Descarga un archivo CSV de control desde S3 (o lo inicializa si no existe),
-    agrega una nueva fila de metadatos y lo vuelve a subir al bucket.
+    Downloads a control CSV file from S3 (or initializes it if it does not exist),
+    appends a new metadata row, and uploads it back to the bucket.
     """
     s3_client = boto3.client("s3")
 

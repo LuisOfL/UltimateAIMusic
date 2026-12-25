@@ -1,7 +1,7 @@
 """
-Entrenamiento y serialización de artefactos NLP locales (TF-IDF + Clasificadores de Género y Tema).
+Training and serialization of local NLP artifacts (TF-IDF + Genre and Topic Classifiers).
 
-Genera los archivos `.joblib` dentro de `models/` utilizados por `ETLCancion.py`.
+Generates the `.joblib` files inside `models/` used by `ETLCancion.py`.
 """
 
 import os
@@ -13,7 +13,7 @@ from sklearn.svm import LinearSVC
 
 
 def entrenar_y_guardar_modelos(output_dir: str = "models") -> None:
-    """Entrena el vectorizador TF-IDF y los clasificadores de género y tema, guardándolos en disco."""
+    """Train the TF-IDF vectorizer and the genre and topic classifiers, saving them to disk."""
     os.makedirs(output_dir, exist_ok=True)
 
     textos_entrenamiento = [
@@ -25,17 +25,17 @@ def entrenar_y_guardar_modelos(output_dir: str = "models") -> None:
     generos = ["Pop", "Balada", "Hip-Hop", "Rock"]
     temas = ["Romance", "Tristeza", "Social", "Energético"]
 
-    # 1. Vectorizador TF-IDF
+    # 1. TF-IDF Vectorizer
     vectorizer = TfidfVectorizer()
     X = vectorizer.fit_transform(textos_entrenamiento)
     joblib.dump(vectorizer, os.path.join(output_dir, "tfidf_vectorizer.joblib"))
 
-    # 2. Clasificador de Género (Regresión Logística)
+    # 2. Genre Classifier (Logistic Regression)
     genre_clf = LogisticRegression()
     genre_clf.fit(X, generos)
     joblib.dump(genre_clf, os.path.join(output_dir, "logistic_regression_genre.joblib"))
 
-    # 3. Clasificador de Tema (SVM Lineal)
+    # 3. Topic Classifier (Linear SVM)
     topic_clf = LinearSVC()
     topic_clf.fit(X, temas)
     joblib.dump(topic_clf, os.path.join(output_dir, "svm_topic_classifier.joblib"))

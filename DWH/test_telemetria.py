@@ -1,7 +1,7 @@
 """
-Script de verificación rápida de registros en la base de datos `Interacciones` (AWS RDS).
+Quick record verification script for the `Interacciones` database (AWS RDS).
 
-Consulta el conteo total de interacciones y muestra los últimos 5 eventos registrados.
+Queries the total interaction count and displays the 5 most recent events.
 """
 
 import os
@@ -17,7 +17,7 @@ DB_PARAMS = {
 
 
 def verificar_telemetria() -> None:
-    """Imprime el total de interacciones y las 5 filas más recientes."""
+    """Print the total number of interactions and the 5 most recent rows."""
     conn = psycopg2.connect(**DB_PARAMS)
     try:
         with conn.cursor() as cursor:

@@ -1,9 +1,9 @@
 """
-Inyector incremental de interacciones sintéticas (Fase 2: +1,000,000 de filas).
+Incremental injector of synthetic interactions (Phase 2: +1,000,000 rows).
 
-Respeta la integridad referencial leyendo los catálogos existentes en `UsersETL`,
-`CancionETL` e `Interacciones`, e inyecta nuevos eventos continuando desde el
-último `id_interaccion` mediante `COPY` nativo.
+Respects referential integrity by reading existing catalogs in `UsersETL`,
+`CancionETL`, and `Interacciones`, and injects new events continuing from the
+last `id_interaccion` using native `COPY`.
 """
 
 import io
@@ -15,7 +15,7 @@ import pandas as pd
 import psycopg2
 from sqlalchemy import create_engine, text
 
-# ── Configuración de Conexiones (AWS RDS) ────────────────────────────────────
+# ── Connection Configuration (AWS RDS) ───────────────────────────────────────
 DB_HOST = os.environ.get("DB_HOST", "seal-users.c180so2u4aci.us-east-2.rds.amazonaws.com")
 DB_PORT = os.environ.get("DB_PORT", "5432")
 DB_USER = os.environ.get("DB_USER", "postgres")
@@ -31,7 +31,7 @@ engine_int = create_engine(URI_INTERACCIONES)
 
 
 def generar_segundo_millon_interacciones(n_total: int = 1_000_000, lote_size: int = 200_000) -> None:
-    """Inyecta un nuevo bloque de interacciones simulando un cambio en el patrón de escucha."""
+    """Inject a new batch of interactions simulating a shift in listening patterns."""
     print(f"\n[Fase 2] Iniciando generación de {n_total:,} nuevas interacciones...")
     t0 = time.time()
 

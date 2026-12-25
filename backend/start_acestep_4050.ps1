@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Instala (si hace falta) y arranca el servidor ACE-Step 1.5 optimizado para RTX 4050 (6 GB VRAM).
+    Installs (if needed) and starts the ACE-Step 1.5 server optimized for RTX 4050 (6 GB VRAM).
 .DESCRIPTION
-    Usa el perfil Tier 2 (4-6 GB VRAM) de ACE-Step 1.5:
-    - Modelo DiT: acestep-v15-turbo (8 pasos, rapido y ligero)
-    - Offload a CPU activado para evitar CUDA Out-Of-Memory en 6 GB
-    - Sin LM planner en VRAM (el backend ya genera la letra con Bedrock)
-    - Expone la API REST en http://127.0.0.1:8001
+    Uses the Tier 2 (4-6 GB VRAM) profile of ACE-Step 1.5:
+    - DiT model: acestep-v15-turbo (8 steps, fast and lightweight)
+    - CPU offload enabled to avoid CUDA Out-Of-Memory on 6 GB
+    - No LM planner in VRAM (the backend already generates lyrics with Bedrock)
+    - Exposes the REST API at http://127.0.0.1:8001
 #>
 
 param(
@@ -16,14 +16,14 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# 1. Verificar uv (o instalarlo si no existe)
+# 1. Check for uv (or install it if missing)
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Host "[1/4] Instalando uv (gestor rapido de Python)..." -ForegroundColor Cyan
     irm https://astral.sh/uv/install.ps1 | iex
     $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
 }
 
-# 2. Clonar ACE-Step 1.5 si no existe
+# 2. Clone ACE-Step 1.5 if it does not exist
 if (-not (Test-Path "$InstallDir\pyproject.toml")) {
     Write-Host "[2/4] Clonando ACE-Step 1.5 en $InstallDir..." -ForegroundColor Cyan
     git clone https://github.com/ACE-Step/ACE-Step-1.5.git $InstallDir
@@ -33,7 +33,7 @@ if (-not (Test-Path "$InstallDir\pyproject.toml")) {
 
 Push-Location $InstallDir
 try {
-    # 3. Sincronizar dependencias (Python 3.11 + PyTorch CUDA)
+    # 3. Sync dependencies (Python 3.11 + PyTorch CUDA)
     if (-not (Test-Path "$InstallDir\.venv")) {
         Write-Host "[3/4] Creando entorno virtual CUDA con uv sync..." -ForegroundColor Cyan
         uv sync
@@ -41,7 +41,7 @@ try {
         Write-Host "[3/4] Entorno virtual ya preparado." -ForegroundColor Green
     }
 
-    # 4. Configurar perfil RTX 4050 (6 GB VRAM) y lanzar API
+    # 4. Configure RTX 4050 (6 GB VRAM) profile and launch API
     $backendScripts = Join-Path $PSScriptRoot ".venv\Scripts"
     if (Test-Path "$backendScripts\ffmpeg.exe") {
         Copy-Item "$backendScripts\ffmpeg.exe" "$InstallDir\.venv\Scripts\ffmpeg.exe" -Force -ErrorAction SilentlyContinue

@@ -212,7 +212,7 @@ def cargar_dimensiones():
             except Exception as e:
                 print(f"   [ERROR] {nombre}: {e}")
 
-    # ── FASE 2: dim_cancion — DESPUÉS de que dim_usuario esté completa ────────
+    # ── PHASE 2: dim_cancion — AFTER dim_usuario is complete ────────────────
     print("   Fase 2: dim_cancion (requiere dim_usuario lista)...")
     try:
         msg, rows, secs = _exec_dim((URI_OLAP, f"""
@@ -659,15 +659,15 @@ def cargar_hechos_interacciones():
 
 
 # ─────────────────────────────────────────────────────────────────
-# PASO 5: hechos_adquisicion (CORREGIDO DINÁMICO)
+# STEP 5: hechos_adquisicion (DYNAMIC FIX)
 # ─────────────────────────────────────────────────────────────────
 def cargar_hechos_adquisicion():
     print("\n[5] Cargando hechos_adquisicion (incremental dinámico)...")
     conn_usr = dblink_conn("UsersETL")
     
-    # FIX v5.2: Se mapea `src.created_at::DATE` con `dfh.fecha` para obtener el `id_fecha_hora` real.
-    # En caso de que un registro no coincida con una fecha dimensional, se hace un COALESCE con 
-    # la primera fecha disponible o el ID por defecto para evitar violaciones de integridad.
+    # FIX v5.2: Maps `src.created_at::DATE` to `dfh.fecha` to obtain the actual `id_fecha_hora`.
+    # If a record does not match a dimension date, COALESCE is applied with
+    # the first available date or default ID to avoid integrity violations.
     ejecutar(URI_OLAP, f"""
         INSERT INTO hechos_adquisicion
             (id_fecha_hora, id_usuario, id_ubicacion, id_dispositivo, usuario_registrado)

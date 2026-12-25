@@ -1,12 +1,12 @@
 """
-Pipeline ETL de Canciones con Minería de Texto y NLP (S3 Data Lake → CancionETL).
+Song ETL Pipeline with Text Mining and NLP (S3 Data Lake -> CancionETL).
 
-Realiza:
-1. Extracción del catálogo CSV de canciones generadas en Amazon S3.
-2. Descarga paralela en memoria (RAM) de las letras generadas (.txt).
-3. Detección automática de idioma (`langdetect`), análisis de polaridad emocional
-   basado en léxico y clasificación de tema mediante TF-IDF + LinearSVC (`joblib`).
-4. Carga masiva en la tabla `cancion` de `CancionETL` en Amazon RDS.
+Performs:
+1. Extraction of the generated songs CSV catalog from Amazon S3.
+2. Parallel in-memory (RAM) download of the generated lyrics (.txt).
+3. Automatic language detection (`langdetect`), lexicon-based emotional polarity
+   analysis, and topic classification via TF-IDF + LinearSVC (`joblib`).
+4. Bulk load into the `cancion` table of `CancionETL` on Amazon RDS.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -18,7 +18,7 @@ from langdetect import LangDetectException, detect
 import pandas as pd
 from sqlalchemy import create_engine
 
-# ── Configuración de AWS S3 y RDS ────────────────────────────────────────────
+# ── AWS S3 and RDS Configuration ─────────────────────────────────────────────
 S3_BUCKET_NAME = os.environ.get("S3_BUCKET_NAME", "music-project-ia")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-2")
 s3_client = boto3.client("s3", region_name=AWS_REGION)
@@ -33,7 +33,7 @@ DESTINO_URI = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/CancionETL"
 print("[INFO] Conectando al Data Warehouse de Destino en AWS RDS...")
 engine_destino = create_engine(DESTINO_URI)
 
-# ── Carga de Modelos Locales de Machine Learning (NLP) ───────────────────────
+# ── Loading Local Machine Learning (NLP) Models ──────────────────────────────
 print("[INFO] Buscando y cargando modelos de Inteligencia Artificial locales...")
 DIR_DEL_SCRIPT = os.path.dirname(os.path.abspath(__file__)) if "__file__" in locals() else os.getcwd()
 CARPETA_MODELS = os.path.join(DIR_DEL_SCRIPT, "models")
@@ -67,7 +67,7 @@ except Exception as e:
 
 
 def analyze_sentiment_as_genre(text: str) -> str:
-    """Determina la polaridad emocional del texto y la mapea como género analítico."""
+    """Determine the emotional polarity of the text and map it as an analytical genre."""
     tokens = text.lower().split()
     score = sum(AFFINITY_LEXICON.get(token, 0) for token in tokens)
 
@@ -79,7 +79,7 @@ def analyze_sentiment_as_genre(text: str) -> str:
 
 
 def procesar_cancion_individual(row_data: tuple) -> dict | None:
-    """Descarga una letra desde S3 y extrae sus features analíticas en RAM."""
+    """Download a lyrics file from S3 and extract its analytical features in RAM."""
     idx_simulado, cognito_id, ruta_letra = row_data
 
     if pd.isna(ruta_letra) or str(ruta_letra).strip() == "":
@@ -116,7 +116,7 @@ def procesar_cancion_individual(row_data: tuple) -> dict | None:
 
 
 def pipeline_nlp_masivo(df_origen: pd.DataFrame) -> pd.DataFrame:
-    """Orquesta la extracción paralela de características NLP usando un pool de hilos."""
+    """Orchestrate parallel NLP feature extraction using a thread pool."""
     registros = [
         (i, row["cognito_id"], row["ruta_letra"])
         for i, row in df_origen.iterrows()
@@ -134,7 +134,7 @@ def pipeline_nlp_masivo(df_origen: pd.DataFrame) -> pd.DataFrame:
 
 
 def cargar_canciones_to_rds(df_resultado: pd.DataFrame) -> None:
-    """Deposita el DataFrame estructurado en la tabla `cancion` de RDS PostgreSQL."""
+    """Load the structured DataFrame into the `cancion` table on RDS PostgreSQL."""
     if df_resultado.empty:
         print("[AVISO] El DataFrame está vacío. No hay datos que registrar.")
         return
